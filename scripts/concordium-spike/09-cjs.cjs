@@ -1,0 +1,1 @@
+for (const m of ['@concordium/web-sdk','@concordium/web-sdk/nodejs','@concordium/web-sdk/transactions','@x402/concordium','@x402/concordium/exact/server','@x402/concordium/exact/facilitator']) { try { require(m); console.log('require ok', m); } catch (e) { console.log('require FAIL', m, e.code, e.message.split('\n')[0]); } }
