@@ -87,7 +87,8 @@ export const TIERS: TierOption[] = [
     id: 'trust',
     label: 'Trust',
     price: '$0.05',
-    description: 'HTTPS, domain age, privacy policy, terms, contact, about.',
+    description:
+      'HTTPS, domain age, privacy policy, terms, contact, about, Concordium verified agent.',
     icon: FileText,
     group: 'Category Checks',
   },

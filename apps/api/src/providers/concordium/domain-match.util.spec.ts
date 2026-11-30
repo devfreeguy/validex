@@ -40,6 +40,41 @@ describe('isAgentHostedOnDomain', () => {
   });
 });
 
+describe('shared hosting', () => {
+  const uri = (host: string) => `https://${host}/card.json`;
+
+  it.each([
+    'vercel.app',
+    'www.vercel.app',
+    'github.io',
+    'netlify.app',
+    'co.uk',
+  ])('treats the public suffix %s as owned by no company', (suffix) => {
+    expect(toCompanyHostname(suffix)).toBeNull();
+    expect(isAgentHostedOnDomain(uri(`x.${suffix}`), suffix)).toBe(false);
+    expect(isAgentHostedOnDomain(uri(suffix), suffix)).toBe(false);
+  });
+
+  it.each(['vercel.app', 'github.io'])(
+    'matches only below the checked name under %s',
+    (suffix) => {
+      const company = `x.${suffix}`;
+
+      expect(toCompanyHostname(company)).toBe(company);
+      expect(isAgentHostedOnDomain(uri(company), company)).toBe(true);
+      expect(isAgentHostedOnDomain(uri(`api.${company}`), company)).toBe(true);
+      expect(isAgentHostedOnDomain(uri(`y.${suffix}`), company)).toBe(false);
+      expect(isAgentHostedOnDomain(uri(`notx.${suffix}`), company)).toBe(false);
+      expect(isAgentHostedOnDomain(uri(suffix), company)).toBe(false);
+    },
+  );
+
+  it('still accepts an ordinary registrable domain and an IP address', () => {
+    expect(toCompanyHostname('example.co.uk')).toBe('example.co.uk');
+    expect(toCompanyHostname('10.0.0.1')).toBe('10.0.0.1');
+  });
+});
+
 describe('toCompanyHostname', () => {
   it('normalises case, www and the trailing dot', () => {
     expect(toCompanyHostname('WWW.Example.COM.')).toBe('example.com');

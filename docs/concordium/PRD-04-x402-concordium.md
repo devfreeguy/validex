@@ -39,7 +39,7 @@ It covers the hackathon's "x402 payments between agents, with sponsored fees" co
 ## Suggested implementation
 
 - Pin `@x402/concordium` to `2.24.x` (`~2.24.0`), to match `@x402/core` 2.24. The latest release needs a newer core.
-- `@concordium/web-sdk` is ESM only. In CommonJS code, load it, and the parts of `@x402/concordium` that pull it in, with a cached dynamic `import()`, the same pattern as `cuid2` in `validate.service.ts`.
+- `@concordium/web-sdk` is ESM only. In the API, all SDK use goes through `ConcordiumSdkLoader` (`providers/concordium/`), which wraps a cached dynamic `import()`. Extend it for the parts of `@x402/concordium` that pull the SDK in. Tests mock the loader; Jest cannot run the dynamic import. `apps/facilitator` is a separate app and cannot inject the API's loader, so it is written as an ES module or has its own equivalent.
 - Do Part A first and test it on its own with the client script against a tiny local test server, before touching the API. This isolates facilitator problems from API problems.
 - Follow the file list from the codebase rundown for "adding a second chain": `x402.service.ts`, `main.ts`, the config files, `env.validation.ts`, `x402.constants.ts`, the well-known controllers and constants, the health controller.
 - Keep Algorand as the first entry in the requirements array, so existing Algorand clients that take the first option keep working.

@@ -284,8 +284,16 @@ export default function DocsPage() {
         <Endpoint method="POST" path="/v1/validate/trust" paid>
           <p>
             HTTPS, domain age, MX records, privacy policy, terms, contact
-            page. No AI. The last three crawl the site itself, so this one
-            is slower than a pure DNS/TLS check.
+            page, and a Concordium agent check. No AI. The three page checks
+            crawl the site itself, so this one is slower than a pure DNS/TLS
+            check.
+          </p>
+          <p>
+            The Concordium check looks in the testnet Agent Registry for an
+            active agent whose card is hosted on the domain or a subdomain and
+            matches its on-chain hash. It scores 10 with a valid badge and 5
+            without one. Otherwise it is reported as unavailable, which never
+            lowers the score or the confidence.
           </p>
           <CodeBlock>{TRUST_REQUEST}</CodeBlock>
         </Endpoint>

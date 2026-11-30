@@ -141,10 +141,22 @@ describe('ConcordiumAgentValidator', () => {
     expect(result.cacheTtlSeconds).toBeUndefined();
   });
 
+  it('scores 5 for a matching card with an invalid badge block', async () => {
+    given([agent(1)], { 1: { badgeValid: false } });
+
+    const result = await validator.execute(entity);
+
+    expect(result).toMatchObject({
+      status: ValidatorStatus.SUCCESS,
+      score: 5,
+      confidence: 80,
+    });
+    expect(result.evidence[0].statement).toContain('badge block');
+  });
+
   it.each([
-    ['hash mismatch', { hashMatches: false, badgeValid: false, match: false }],
     [
-      'unreachable card',
+      'an unreachable card',
       {
         cardFetched: false,
         hashMatches: false,
@@ -152,36 +164,31 @@ describe('ConcordiumAgentValidator', () => {
         match: false,
       },
     ],
-    ['mismatch seen only by verify-agent-card', { match: false }],
-    ['card that could not be compared', { match: null }],
-    ['invalid badge block', { badgeValid: false }],
-  ])('scores 5 for a %s', async (_, verdict) => {
+    ['a hash mismatch', { hashMatches: false, match: false }],
+    ['a mismatch seen only by verify-agent-card', { match: false }],
+    ['a card that could not be compared', { match: null }],
+    ['an on-chain revocation the indexer missed', { status: 'Revoked' }],
+  ])('is unavailable for %s', async (_, verdict) => {
     given([agent(1)], { 1: verdict });
 
-    expect(await validator.execute(entity)).toMatchObject({
-      status: ValidatorStatus.SUCCESS,
-      score: 5,
-      confidence: 80,
-    });
+    expectNoAgent(await validator.execute(entity));
   });
 
-  it('scores 1 when every matching agent is revoked', async () => {
-    given([agent(1, { status: 'Revoked' }), agent(2, { status: 'Revoked' })], {
-      1: { status: 'Revoked', badgeValid: false },
-      2: { status: 'Revoked', badgeValid: false },
-    });
+  it('is unavailable, without checking, when every agent is revoked', async () => {
+    given(
+      [agent(1, { status: 'Revoked' }), agent(2, { status: 'Revoked' })],
+      {},
+    );
 
-    const result = await validator.execute(entity);
-
-    expect(result).toMatchObject({ score: 1, confidence: 85 });
-    expect(result.evidence[0].statement).toContain('Revoked');
+    expectNoAgent(await validator.execute(entity));
+    expect(registry.getBadge).not.toHaveBeenCalled();
   });
 
   it('keeps the best result across matching agents', async () => {
-    given([agent(1), agent(2), agent(3, { status: 'Revoked' })], {
+    given([agent(1), agent(2), agent(3)], {
       1: {},
-      2: { match: false },
-      3: { status: 'Revoked' },
+      2: { badgeValid: false },
+      3: { match: false },
     });
 
     expect(await validator.execute(entity)).toMatchObject({
@@ -190,11 +197,11 @@ describe('ConcordiumAgentValidator', () => {
     });
   });
 
-  it('checks at most 5 agents, active and newest first', async () => {
+  it('checks at most 5 unrevoked agents, newest first', async () => {
     given(
       [
-        ...[1, 2, 3, 4, 5, 6].map((id) => agent(id, { status: 'Revoked' })),
-        agent(7),
+        ...[1, 2, 3, 4, 5, 6].map((id) => agent(id)),
+        agent(7, { status: 'Revoked' }),
         agent(8),
       ],
       {},
@@ -203,7 +210,7 @@ describe('ConcordiumAgentValidator', () => {
     await validator.execute(entity);
 
     expect(registry.getBadge.mock.calls.map(([id]) => id)).toEqual([
-      8, 7, 6, 5, 4,
+      8, 6, 5, 4, 3,
     ]);
   });
 
@@ -236,6 +243,43 @@ describe('ConcordiumAgentValidator', () => {
     expect((await validator.execute(entity)).score).toBe(10);
   });
 
+  describe.each(['vercel.app', 'github.io'])('shared hosting: %s', (suffix) => {
+    const on = (host: string) =>
+      agent(1, { agent_uri: `https://${host}/card.json` });
+
+    it('is unavailable for the suffix itself, without calling the registry', async () => {
+      given([on(`anyone.${suffix}`)], {});
+
+      const result = await validator.execute({ ...entity, domain: suffix });
+
+      expectNoAgent(result);
+      expect(registry.searchAgentsByDomain).not.toHaveBeenCalled();
+    });
+
+    it('accepts an agent below the checked domain', async () => {
+      given([on(`api.x.${suffix}`)], {});
+
+      const result = await validator.execute({
+        ...entity,
+        domain: `x.${suffix}`,
+      });
+
+      expect(result.score).toBe(10);
+    });
+
+    it('rejects a sibling on the same host', async () => {
+      given([on(`y.${suffix}`)], {});
+
+      const result = await validator.execute({
+        ...entity,
+        domain: `x.${suffix}`,
+      });
+
+      expectNoAgent(result);
+      expect(registry.getBadge).not.toHaveBeenCalled();
+    });
+  });
+
   it('skips the registry for a target that is not a domain', async () => {
     const result = await validator.execute({ ...entity, domain: 'org/repo' });
 
@@ -265,7 +309,7 @@ describe('ConcordiumAgentValidator', () => {
   });
 
   it('does not settle for 5 when another agent could not be checked', async () => {
-    given([agent(1), agent(2)], { 1: { match: false } });
+    given([agent(1), agent(2)], { 1: { badgeValid: false } });
     const working = registry.checkBadge.getMockImplementation()!;
     registry.checkBadge.mockImplementation(async (badge: string) =>
       badge === 'badge2' ? null : working(badge),

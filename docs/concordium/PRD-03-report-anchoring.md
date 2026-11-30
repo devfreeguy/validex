@@ -32,7 +32,8 @@ If disabled, no job is queued and `meta.anchor` is omitted entirely.
 
 ## Suggested implementation
 
-- `@concordium/web-sdk` is ESM only and the API compiles to CommonJS. Load it with a cached dynamic `import()`, the same pattern as `cuid2` in `validate.service.ts`. Type-only imports need a `resolution-mode` attribute. Check early how this behaves under Jest (unverified in FACTS.md).
+- `@concordium/web-sdk` is ESM only and the API compiles to CommonJS. All SDK use goes through `ConcordiumSdkLoader` (`providers/concordium/`), which wraps a cached dynamic `import()`. Never import the SDK directly; type-only imports need a `resolution-mode` attribute.
+- Tests mock `ConcordiumSdkLoader`. Jest cannot run the dynamic import without its experimental module support.
 - Put the logic in a new `anchor/` module: `AnchorService` (hashing, building and sending the transaction, reading it back), `AnchorProcessor` (BullMQ worker), `ReportAnchorRepository`.
 - Hash the report in the same place it is persisted in `ValidateService`, so the hash matches exactly what's stored. Persist the `ReportAnchor` row as pending in the same step, then enqueue.
 - The processor: load the row, submit the transaction, set status submitted with the tx hash, wait for finalization, set finalized. On a final failure, set failed with the error message.

@@ -26,29 +26,26 @@ const NO_AGENT_REASON =
   'No Concordium-registered agent is hosted on this domain.';
 const OUTAGE_REASON = 'Concordium Agent Registry could not be reached.';
 
-interface CheckedAgent {
+interface HostedAgent {
   agent: RegistryAgent;
   badge: string;
+  score: 10 | 5;
+  finding: string;
 }
 
 type Inspection =
-  | (CheckedAgent & { kind: 'active'; score: 10 | 5; finding: string })
-  | (CheckedAgent & { kind: 'revoked' })
-  /** The registry has no record of it, or reports a status we do not score. */
+  | (HostedAgent & { kind: 'hosted' })
+  /** Not active, or its card is not served with the on-chain hash. */
   | { kind: 'ignored' }
   /** A call failed, so this agent's standing is not known. */
   | { kind: 'unknown' };
 
-/** Active agents first, then newest first. */
-function byPriority(a: RegistryAgent, b: RegistryAgent): number {
-  const active = Number(b.status === 'Active') - Number(a.status === 'Active');
-  return active || b.token_id - a.token_id;
-}
-
 /**
- * Rewards a company whose domain hosts a Concordium-registered agent. It is
- * optional: having no agent, or a registry outage, changes neither the score
- * nor the confidence.
+ * Rewards a company whose domain hosts the card of an active
+ * Concordium-registered agent. Anyone can register an agent that points at any
+ * URL, so only a card served with the exact on-chain hash counts. The check is
+ * optional and never lowers a report: everything else, including a registry
+ * outage, is unavailable.
  */
 @Injectable()
 export class ConcordiumAgentValidator extends BaseValidator {
@@ -85,49 +82,37 @@ export class ConcordiumAgentValidator extends BaseValidator {
     const found = await this.registry.searchAgentsByDomain(domain);
     if (!found) return this.outage(entity);
 
-    const matching = found
-      .filter((agent) => isAgentHostedOnDomain(agent.agent_uri, domain))
-      .sort(byPriority);
-    if (matching.length === 0) {
+    // Anyone can register and revoke, so revoked agents say nothing about the
+    // domain owner. Newest first.
+    const candidates = found
+      .filter(
+        (agent) =>
+          agent.status !== 'Revoked' &&
+          isAgentHostedOnDomain(agent.agent_uri, domain),
+      )
+      .sort((a, b) => b.token_id - a.token_id)
+      .slice(0, MAX_CANDIDATES);
+    if (candidates.length === 0) {
       return this.unavailable(entity, NO_AGENT_REASON);
     }
 
     const settled = await Promise.allSettled(
-      matching.slice(0, MAX_CANDIDATES).map((agent) => this.inspect(agent)),
+      candidates.map((agent) => this.inspect(agent)),
     );
     const inspections = settled.map((outcome): Inspection =>
       outcome.status === 'fulfilled' ? outcome.value : { kind: 'unknown' },
     );
 
     const best = inspections
-      .flatMap((i) => (i.kind === 'active' ? [i] : []))
+      .flatMap((i) => (i.kind === 'hosted' ? [i] : []))
       .sort((a, b) => b.score - a.score)[0];
 
-    if (best?.score === 10) {
-      return this.scored(best, 10, 95, `Status: Active. ${best.finding}`);
-    }
+    if (best?.score === 10) return this.scored(best);
     // An unchecked agent might have been the best one.
     if (inspections.some((i) => i.kind === 'unknown')) {
       return this.outage(entity);
     }
-    if (best) {
-      return this.scored(best, 5, 80, `Status: Active. ${best.finding}`);
-    }
-
-    const revoked = inspections.flatMap((i) =>
-      i.kind === 'revoked' ? [i] : [],
-    );
-    const allRevoked =
-      revoked.length === inspections.length &&
-      matching.slice(MAX_CANDIDATES).every((a) => a.status === 'Revoked');
-    if (allRevoked) {
-      return this.scored(
-        revoked[0],
-        1,
-        85,
-        `Status: Revoked. All ${matching.length} agent(s) hosted on this domain are revoked.`,
-      );
-    }
+    if (best) return this.scored(best);
 
     return this.unavailable(entity, NO_AGENT_REASON);
   }
@@ -141,55 +126,44 @@ export class ConcordiumAgentValidator extends BaseValidator {
       this.registry.verifyAgentCard(badge),
     ]);
     if (!check || check.token_id !== agent.token_id) return { kind: 'unknown' };
-    if (!check.on_chain) return { kind: 'ignored' };
-    if (check.on_chain.status === 'Revoked') {
-      return { kind: 'revoked', agent, badge };
-    }
     if (
-      check.on_chain.status !== 'Active' ||
+      check.on_chain?.status !== 'Active' ||
       check.checks.status_active !== true
     ) {
       return { kind: 'ignored' };
     }
     if (!card) return { kind: 'unknown' };
 
-    const active = { kind: 'active' as const, agent, badge };
-    if (check.checks.card_fetched !== true) {
-      return {
-        ...active,
-        score: 5,
-        finding: 'Card check: the agent card could not be fetched.',
-      };
+    // Proof of control: the served card hashes to the on-chain value.
+    if (
+      check.checks.card_fetched !== true ||
+      check.checks.hash_matches_on_chain !== true ||
+      card.match !== true
+    ) {
+      return { kind: 'ignored' };
     }
-    if (check.checks.hash_matches_on_chain !== true || card.match !== true) {
-      return {
-        ...active,
-        score: 5,
-        finding: 'Card check: the card does not match the on-chain hash.',
-      };
-    }
-    if (!check.badge_valid) {
-      return {
-        ...active,
-        score: 5,
-        finding:
-          'Card check: the card matches the on-chain hash, but its badge block is missing or invalid.',
-      };
-    }
-    return {
-      ...active,
-      score: 10,
-      finding:
-        'Card check: the badge is valid and the card matches the on-chain hash.',
-    };
+
+    const hosted = { kind: 'hosted' as const, agent, badge };
+    return check.badge_valid
+      ? {
+          ...hosted,
+          score: 10,
+          finding: 'The card matches the on-chain hash and its badge is valid.',
+        }
+      : {
+          ...hosted,
+          score: 5,
+          finding:
+            'The card matches the on-chain hash, but its badge block is missing or invalid.',
+        };
   }
 
-  private scored(
-    { agent, badge }: CheckedAgent,
-    score: number,
-    confidence: number,
-    finding: string,
-  ): ValidationResult {
+  private scored({
+    agent,
+    badge,
+    score,
+    finding,
+  }: HostedAgent): ValidationResult {
     const url = badgeCheckUrl(badge);
     // Only agents whose URI parsed as a URL on this domain reach this point.
     const agentUri = new URL(agent.agent_uri as string).href;
@@ -202,10 +176,10 @@ export class ConcordiumAgentValidator extends BaseValidator {
       score,
       maxScore: this.maxScore,
       weight: this.weight,
-      confidence,
+      confidence: score === 10 ? 95 : 80,
       evidence: [
         {
-          statement: `Concordium testnet agent #${agent.token_id} (badge ${badge}) hosted at ${agentUri}. ${finding}`,
+          statement: `Concordium testnet agent #${agent.token_id} (badge ${badge}) is Active, with its card hosted at ${agentUri}. ${finding}`,
           source: this.validatorId,
           url,
         },

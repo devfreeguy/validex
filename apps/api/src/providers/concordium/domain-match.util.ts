@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { getPublicSuffix } from 'tldts';
 
 function parseUrl(value: string): URL | null {
   try {
@@ -16,15 +17,20 @@ function normalizeHostname(hostname: string): string {
 }
 
 /**
- * The company domain as a comparable hostname, or null when the value is not
- * one (for example the "owner/repo" form used for GitHub targets).
+ * The company domain as a comparable hostname, or null when no single company
+ * can own it: a value that is not a hostname (such as the "owner/repo" form
+ * used for GitHub targets), or a public suffix such as "co.uk" or "vercel.app",
+ * under which unrelated parties register names.
  */
 export function toCompanyHostname(domain: string): string | null {
   if (/[/\\@?#:\s]/.test(domain)) return null;
   const url = parseUrl(`https://${domain}`);
   if (!url) return null;
   const hostname = normalizeHostname(url.hostname);
-  return hostname.includes('.') ? hostname : null;
+  if (!hostname.includes('.')) return null;
+  // Private suffixes are the shared hosting providers in the Public Suffix List.
+  const suffix = getPublicSuffix(hostname, { allowPrivateDomains: true });
+  return suffix === hostname ? null : hostname;
 }
 
 /**
