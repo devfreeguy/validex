@@ -24,7 +24,8 @@ export const CATEGORY_CHECKS = [
   {
     name: 'Trust',
     price: '$0.05',
-    description: 'HTTPS, domain age, privacy policy, terms, contact, about',
+    description:
+      'HTTPS, domain age, privacy policy, terms, contact, about, Concordium verified agent',
     icon: FileText,
   },
   {

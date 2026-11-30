@@ -62,6 +62,75 @@ describe('ConfidenceEngine', () => {
     expect(confidence).toBeGreaterThanOrEqual(0);
   });
 
+  describe('optional validators', () => {
+    const unavailable = (overrides: Partial<ValidationResult> = {}) =>
+      result({
+        status: ValidatorStatus.UNAVAILABLE,
+        score: null,
+        confidence: 0,
+        ...overrides,
+      });
+
+    const evaluate = (results: ValidationResult[]) => {
+      const report = scoreEngine.calculate(results);
+      return {
+        score: report.overall.score,
+        confidence: confidenceEngine.calculate(results, report),
+      };
+    };
+
+    it.each([
+      ['all other checks available', [result({}), result({ score: 4 })]],
+      ['another check unavailable', [result({}), unavailable()]],
+      ['every other check unavailable', [unavailable(), unavailable()]],
+      [
+        'several categories',
+        [
+          result({}),
+          unavailable(),
+          result({ category: ValidatorCategory.SECURITY, confidence: 70 }),
+          unavailable({ category: ValidatorCategory.SECURITY }),
+        ],
+      ],
+    ])(
+      'leaves score and confidence unchanged when unavailable: %s',
+      (_, others) => {
+        const withOptional = [...others, unavailable({ optional: true })];
+
+        expect(evaluate(withOptional)).toEqual(evaluate(others));
+      },
+    );
+
+    it('still penalises a required check that is unavailable', () => {
+      const available = [result({})];
+
+      expect(evaluate([...available, unavailable()]).confidence).toBeLessThan(
+        evaluate(available).confidence,
+      );
+    });
+
+    it('still penalises an optional check that ended in error', () => {
+      const available = [result({})];
+      const errored = unavailable({
+        status: ValidatorStatus.ERROR,
+        optional: true,
+      });
+
+      expect(evaluate([...available, errored]).confidence).toBeLessThan(
+        evaluate(available).confidence,
+      );
+    });
+
+    it('counts an optional check that succeeded like any other', () => {
+      const results = [
+        result({ confidence: 80, weight: 1 }),
+        result({ confidence: 100, weight: 1, optional: true }),
+      ];
+
+      expect(evaluate(results).confidence).toBe(90);
+    });
+  });
+
   it('is capped at 99 and floored at 0', () => {
     const results = [
       result({ category: ValidatorCategory.TRUST, confidence: 100, weight: 1 }),

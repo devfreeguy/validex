@@ -5,6 +5,7 @@ import { TlsModule } from '@/providers/tls/tls.module';
 import { RdapModule } from '@/providers/rdap/rdap.module';
 import { GithubModule } from '@/providers/github/github.module';
 import { OsvModule } from '@/providers/osv/osv.module';
+import { ConcordiumModule } from '@/providers/concordium/concordium.module';
 import { BaseValidator } from './base.validator';
 import {
   VALIDATORS_TOKEN,
@@ -31,6 +32,7 @@ import { TrustValidatorsModule } from './trust/trust.module';
 import { HTTPSValidator } from './trust/https.validator';
 import { MXValidator } from './trust/mx.validator';
 import { DomainAgeValidator } from './trust/domain-age.validator';
+import { ConcordiumAgentValidator } from './trust/concordium-agent.validator';
 import { EngineeringValidatorsModule } from './engineering/engineering.module';
 import { GitHubPresenceValidator } from './engineering/github-presence.validator';
 import { RepositoryAgeValidator } from './engineering/repository-age.validator';
@@ -60,6 +62,7 @@ const VALIDATOR_CLASSES = [
   HTTPSValidator,
   MXValidator,
   DomainAgeValidator,
+  ConcordiumAgentValidator,
   GitHubPresenceValidator,
   RepositoryAgeValidator,
   GitHubActivityValidator,
@@ -83,6 +86,7 @@ const VALIDATOR_CLASSES = [
     RdapModule,
     GithubModule,
     OsvModule,
+    ConcordiumModule,
     WebsiteValidatorsModule,
     SecurityValidatorsModule,
     TrustValidatorsModule,

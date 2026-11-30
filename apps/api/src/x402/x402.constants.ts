@@ -63,7 +63,7 @@ export const TIER_BAZAAR_META: Record<
   trust: {
     serviceName: 'Validex Trust Check',
     description:
-      'Evaluates HTTPS enforcement, domain registration age, WHOIS records, privacy policy, and terms of service documentation.',
+      'Evaluates HTTPS enforcement, domain registration age, WHOIS records, privacy policy, terms of service documentation, and Concordium testnet agent verification.',
     tags: [X402_CHALLENGE_TAG, 'trust', 'validation'],
   },
   web: {

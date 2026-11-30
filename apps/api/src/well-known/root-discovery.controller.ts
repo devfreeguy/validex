@@ -28,7 +28,8 @@ const OG_IMAGE_PNG = loadOgImagePng() ?? FALLBACK_OG_PNG;
 // than TIER_SUMMARY (which comes from TIER_BAZAAR_META and is machine-facing).
 const TIER_HTML_LABEL: Record<TierKey, string> = {
   security: 'TLS certificate, security headers (HSTS, CSP, X-Frame, etc.), SPF, DMARC',
-  trust: 'HTTPS enforcement, domain age (WHOIS/RDAP), MX records',
+  trust:
+    'HTTPS enforcement, domain age (WHOIS/RDAP), MX records, Concordium testnet agent verification',
   web: 'Pricing page, documentation, blog, about, contact, careers, changelog',
   engineering:
     'GitHub repo presence, commit activity, contributors, release cadence, issue/PR health, star count',
@@ -124,7 +125,7 @@ leaderboard alongside individual reports for each target.</p>
 
 <h2>Validator categories and weights</h2>
 <ul>
-  <li><strong>Trust</strong> (25%) - HTTPS, domain age, MX records</li>
+  <li><strong>Trust</strong> (25%) - HTTPS, domain age, MX records, Concordium testnet agent</li>
   <li><strong>Security</strong> (25%) - TLS, security headers, SPF, DMARC</li>
   <li><strong>Engineering</strong> (20%) - GitHub repo health, activity, contributors, releases</li>
   <li><strong>Product</strong> (20%) - Documentation, pricing page, about, contact, changelog</li>
@@ -390,7 +391,7 @@ ${SERVICE_DESCRIPTION}
 Submit any startup or company domain to a validation endpoint. Validex resolves the entity, runs the relevant validators in parallel, scores each signal category on a 0-100 scale, and returns a structured JSON report with strengths, weaknesses, per-validator evidence, and (for AI-enabled tiers) an executive summary, risk flags, and recommendations.
 
 Categories and weights:
-- **Trust** (25%): HTTPS enforcement, domain age, MX records
+- **Trust** (25%): HTTPS enforcement, domain age, MX records, Concordium testnet agent verification
 - **Security** (25%): TLS certificate, security headers (HSTS, CSP, X-Frame-Options), SPF, DMARC
 - **Engineering** (20%): GitHub repo health, commit activity, contributors, release cadence, issue/PR activity, stars
 - **Product** (20%): Documentation, pricing page, about page, contact, changelog

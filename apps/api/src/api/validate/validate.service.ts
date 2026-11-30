@@ -33,8 +33,16 @@ import { TargetValidateDto } from './dto/target-validate.dto';
 import { CompareValidateDto } from './dto/compare-validate.dto';
 
 // @paralleldrive/cuid2 is ESM-only; this CJS project loads it via a single
-// cached dynamic import rather than a static require().
-const cuid2 = import('@paralleldrive/cuid2');
+// cached dynamic import rather than a static require(). The import starts on
+// first use, so loading this module (in Jest) never leaves a rejected promise.
+let cuid2Module:
+  | Promise<
+      typeof import('@paralleldrive/cuid2', {
+        with: { 'resolution-mode': 'import' },
+      })
+    >
+  | undefined;
+const loadCuid2 = () => (cuid2Module ??= import('@paralleldrive/cuid2'));
 
 interface GetAnalysisResponse {
   success: boolean;
@@ -148,7 +156,7 @@ export class ValidateService {
       analysisId: report.meta.analysisId,
     }));
 
-    const { createId } = await cuid2;
+    const { createId } = await loadCuid2();
     const comparisonId = `cmp_${createId()}`;
 
     await this.comparisonRepository.create({
@@ -317,7 +325,7 @@ export class ValidateService {
     validators: BaseValidator[],
     options: { runAi: boolean; aiForward: boolean },
   ): Promise<AnalysisReport> {
-    const { createId } = await cuid2;
+    const { createId } = await loadCuid2();
     const analysisId = `val_${createId()}`;
     const algorithmVersion =
       this.configService.get<string>('app.algorithmVersion') ?? '1.0.0';
@@ -400,25 +408,7 @@ export class ValidateService {
         cached: false,
       });
 
-      await this.analysisRepository.saveValidatorResults(
-        results.map((result, index) => ({
-          analysisId,
-          validatorId: result.validatorId,
-          category: result.category,
-          status: result.status,
-          score: result.score,
-          maxScore: result.maxScore,
-          weight: result.weight,
-          confidence: result.confidence,
-          evidence: result.evidence,
-          source: result.source,
-          metadata: result.metadata,
-          ttl: validators[index].ttlSeconds,
-          cachedUntil: new Date(
-            Date.now() + validators[index].ttlSeconds * 1000,
-          ),
-        })),
-      );
+      await this.persistValidatorResults(analysisId, results, validators);
 
       return report;
     } catch (err) {
@@ -431,6 +421,34 @@ export class ValidateService {
         .catch(() => undefined);
       throw err;
     }
+  }
+
+  /** `validators[i]` is the validator that produced `results[i]`. */
+  private async persistValidatorResults(
+    analysisId: string,
+    results: ValidationResult[],
+    validators: BaseValidator[],
+  ): Promise<void> {
+    await this.analysisRepository.saveValidatorResults(
+      results.map((result, index) => {
+        const ttl = result.cacheTtlSeconds ?? validators[index].ttlSeconds;
+        return {
+          analysisId,
+          validatorId: result.validatorId,
+          category: result.category,
+          status: result.status,
+          score: result.score,
+          maxScore: result.maxScore,
+          weight: result.weight,
+          confidence: result.confidence,
+          evidence: result.evidence,
+          source: result.source,
+          metadata: result.metadata,
+          ttl,
+          cachedUntil: new Date(Date.now() + ttl * 1000),
+        };
+      }),
+    );
   }
 
   private assembleReport(args: {
@@ -586,14 +604,22 @@ export class ValidateService {
     );
 
     await Promise.all(
-      results.map((result, index) =>
-        this.cacheService.setValidatorResult(
+      results.map((result, index) => {
+        // A result with its own TTL must expire on schedule: writing a cache
+        // hit back would restart the clock on every request.
+        if (
+          result.cacheTtlSeconds !== undefined &&
+          result.metadata?.fromCache
+        ) {
+          return Promise.resolve();
+        }
+        return this.cacheService.setValidatorResult(
           entity.domain,
           validators[index].validatorId,
           result,
-          validators[index].ttlSeconds,
-        ),
-      ),
+          result.cacheTtlSeconds ?? validators[index].ttlSeconds,
+        );
+      }),
     );
 
     return results;

@@ -72,6 +72,9 @@ const RECOMMENDATION_CONFIG: Record<
 };
 
 export function ReportView({ report }: { report: AnalysisReport }) {
+  const concordiumVerified = report.validators.some(
+    (v) => v.validatorId === 'concordium_agent' && v.score === 10,
+  );
   const categories = Object.entries(report.categories).filter(
     ([, cat]) => cat.validatorsEvaluated > 0,
   );
@@ -291,6 +294,11 @@ export function ReportView({ report }: { report: AnalysisReport }) {
                     {cat.validatorsEvaluated - cat.validatorsUnavailable}/
                     {cat.validatorsEvaluated} checks · weight {cat.weight}
                   </div>
+                  {name === 'trust' && concordiumVerified ? (
+                    <Badge variant="success" className="mt-2">
+                      Verified by Concordium
+                    </Badge>
+                  ) : null}
                 </CardContent>
               </Card>
             ))}

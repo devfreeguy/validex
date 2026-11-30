@@ -75,6 +75,10 @@ export interface ValidationResult {
   source?: { name: string; url?: string };
   metadata?: Record<string, unknown>;
   cachedUntil?: Date;
+  /** Set when an optional validator is unavailable - see BaseValidator.optional. */
+  optional?: boolean;
+  /** Overrides the validator's ttlSeconds for this one result. */
+  cacheTtlSeconds?: number;
 }
 
 export interface CompanyEntity {

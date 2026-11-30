@@ -29,13 +29,19 @@ export class ConfidenceEngine {
     let penalty = 0;
     for (const category of Object.values(ValidatorCategory)) {
       const categoryScore = scoreReport.categories[category];
-      if (
-        categoryScore.validatorsUnavailable > 0 &&
-        categoryScore.validatorsEvaluated > 0
-      ) {
+      // Unavailable optional checks leave both sides of the ratio, so the
+      // penalty is what it would be if they had never run.
+      const skipped = results.filter(
+        (r) =>
+          r.category === category &&
+          r.optional &&
+          r.status === ValidatorStatus.UNAVAILABLE,
+      ).length;
+      const unavailable = categoryScore.validatorsUnavailable - skipped;
+      const evaluated = categoryScore.validatorsEvaluated - skipped;
+      if (unavailable > 0 && evaluated > 0) {
         penalty +=
-          (categoryScore.validatorsUnavailable /
-            categoryScore.validatorsEvaluated) *
+          (unavailable / evaluated) *
           categoryScore.weight *
           COVERAGE_PENALTY_FACTOR;
       }

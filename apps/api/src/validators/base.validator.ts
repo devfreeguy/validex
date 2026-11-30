@@ -19,6 +19,12 @@ export abstract class BaseValidator {
   abstract readonly maxScore: number;
   abstract readonly ttlSeconds: number;
 
+  /**
+   * An optional check is a bonus signal: when it is unavailable, it does not
+   * count against coverage in ConfidenceEngine.
+   */
+  readonly optional: boolean = false;
+
   abstract execute(entity: CompanyEntity): Promise<ValidationResult>;
 
   /**
@@ -38,6 +44,7 @@ export abstract class BaseValidator {
       weight: this.weight,
       confidence: 0,
       evidence: reason ? [{ statement: reason, source: this.validatorId }] : [],
+      ...(this.optional ? { optional: true } : {}),
     };
   }
 
