@@ -19,6 +19,9 @@ jest.mock('@/analysis/analysis.repository', () => ({
 jest.mock('@/analysis/comparison.repository', () => ({
   ComparisonRepository: class ComparisonRepository {},
 }));
+jest.mock('@/anchor/anchor.service', () => ({
+  AnchorService: class AnchorService {},
+}));
 jest.mock('@/entity/entity-resolution.service', () => ({
   EntityResolutionService: class EntityResolutionService {},
 }));
@@ -63,6 +66,7 @@ describe('ValidateService validator caching', () => {
     new EvidenceAggregator(),
     {} as never,
     cache as never,
+    {} as never,
   );
   // runValidators is private; it is the whole of the caching behaviour.
   const run = (validators: BaseValidator[]) =>

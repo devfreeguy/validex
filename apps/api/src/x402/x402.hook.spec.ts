@@ -26,6 +26,7 @@ describe('x402 preHandler hook', () => {
     compare: jest.fn(),
     getAnalysis: jest.fn(),
     getComparison: jest.fn(),
+    verifyReport: jest.fn(),
   };
 
   const x402Service = {
@@ -77,6 +78,7 @@ describe('x402 preHandler hook', () => {
     validateService.compare.mockResolvedValue({});
     validateService.getAnalysis.mockResolvedValue({ success: true });
     validateService.getComparison.mockResolvedValue({ success: true });
+    validateService.verifyReport.mockResolvedValue({ success: true });
   });
 
   const post = (url: string, headers: Record<string, string> = {}) =>
@@ -150,6 +152,7 @@ describe('x402 preHandler hook', () => {
 
   it.each([
     '/v1/validate/val_abc',
+    '/v1/validate/val_abc/verify',
     '/v1/validate/compare/cmp_abc',
     '/v1/health',
   ])('does not intercept GET %s', async (url) => {

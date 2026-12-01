@@ -25,6 +25,17 @@ export interface AnalysisVerdict {
   categoryNarrative: Partial<Record<ValidatorCategory, string>> | null;
 }
 
+export type ReportAnchorState =
+  'pending' | 'submitted' | 'finalized' | 'failed';
+
+export interface ReportAnchorMeta {
+  status: ReportAnchorState;
+  reportHash: string;
+  txHash?: string;
+  /** Present only once the transaction is finalized. */
+  explorerUrl?: string;
+}
+
 export interface AnalysisReport {
   meta: {
     analysisId: string;
@@ -32,6 +43,11 @@ export interface AnalysisReport {
     generatedAt: string;
     cached: boolean;
     tier: AnalysisTier;
+    /**
+     * Concordium anchor state. Never stored with the report: it is added to
+     * responses, and omitted when anchoring is disabled.
+     */
+    anchor?: ReportAnchorMeta;
   };
   company: {
     domain: string;

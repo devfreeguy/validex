@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigModule as NestConfigModule } from '@nestjs/config';
 import appConfig from './app.config';
 import { AlgorandConfigService } from './algorand.config';
+import { ConcordiumConfigService } from './concordium.config';
 import { databaseConfig, redisConfig } from './database.config';
 import githubConfig from './github.config';
 import groqConfig from './groq.config';
@@ -20,7 +21,7 @@ import { envValidationSchema } from './env.validation';
       },
     }),
   ],
-  providers: [AlgorandConfigService],
-  exports: [AlgorandConfigService],
+  providers: [AlgorandConfigService, ConcordiumConfigService],
+  exports: [AlgorandConfigService, ConcordiumConfigService],
 })
 export class ConfigModule {}

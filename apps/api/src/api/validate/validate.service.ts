@@ -27,22 +27,12 @@ import { ConfidenceEngine } from '@/engine/confidence.engine';
 import { EvidenceAggregator } from '@/engine/evidence.aggregator';
 import { AiService, AIVerdict } from '@/ai/ai.service';
 import { CacheService } from '@/cache/cache.service';
+import { AnchorService, VerifyResult } from '@/anchor/anchor.service';
 import { TierKey } from '@/x402/x402.constants';
 import { AI_ENABLED_TIERS, TIER_VALIDATOR_MAP } from './tier-validator.map';
+import { loadCuid2 } from './cuid.loader';
 import { TargetValidateDto } from './dto/target-validate.dto';
 import { CompareValidateDto } from './dto/compare-validate.dto';
-
-// @paralleldrive/cuid2 is ESM-only; this CJS project loads it via a single
-// cached dynamic import rather than a static require(). The import starts on
-// first use, so loading this module (in Jest) never leaves a rejected promise.
-let cuid2Module:
-  | Promise<
-      typeof import('@paralleldrive/cuid2', {
-        with: { 'resolution-mode': 'import' },
-      })
-    >
-  | undefined;
-const loadCuid2 = () => (cuid2Module ??= import('@paralleldrive/cuid2'));
 
 interface GetAnalysisResponse {
   success: boolean;
@@ -86,6 +76,7 @@ export class ValidateService {
     private readonly evidenceAggregator: EvidenceAggregator,
     private readonly aiService: AiService,
     private readonly cacheService: CacheService,
+    private readonly anchorService: AnchorService,
   ) {}
 
   /**
@@ -275,7 +266,9 @@ export class ValidateService {
     ) {
       return {
         success: true,
-        data: analysis.result as unknown as AnalysisReport,
+        data: await this.anchorService.withAnchorState(
+          analysis.result as unknown as AnalysisReport,
+        ),
       };
     }
 
@@ -296,6 +289,24 @@ export class ValidateService {
         analysisId: analysis.analysisId,
         status: analysis.status as AnalysisStatus,
       },
+    };
+  }
+
+  /** Proves a stored report still matches the hash anchored on Concordium. */
+  async verifyReport(
+    analysisId: string,
+  ): Promise<{ success: boolean; data: VerifyResult }> {
+    const analysis = await this.analysisRepository.findByAnalysisId(analysisId);
+    if (!analysis) {
+      throw new NotFoundException({
+        success: false,
+        error: 'Analysis not found.',
+      });
+    }
+
+    return {
+      success: true,
+      data: await this.anchorService.verify(analysisId, analysis.result),
     };
   }
 
@@ -410,7 +421,9 @@ export class ValidateService {
 
       await this.persistValidatorResults(analysisId, results, validators);
 
-      return report;
+      // Hashes exactly what was stored above. Never throws and never waits
+      // for the chain, so it cannot fail a paid request.
+      return await this.anchorService.anchorReport(report);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       await this.analysisRepository

@@ -1,4 +1,5 @@
 import * as Joi from 'joi';
+import { DEFAULT_CONCORDIUM_GRPC_ENDPOINT } from './concordium.config';
 
 export const envValidationSchema = Joi.object({
   // App
@@ -61,4 +62,17 @@ export const envValidationSchema = Joi.object({
   // Redis
   REDIS_URL: Joi.string().required(),
   REDIS_KEY_PREFIX: Joi.string().default('validex'),
+
+  // Concordium report anchoring (testnet only)
+  CONCORDIUM_ANCHOR_ENABLED: Joi.boolean().default(false),
+  CONCORDIUM_ANCHOR_KEY_PATH: Joi.string().when('CONCORDIUM_ANCHOR_ENABLED', {
+    is: true,
+    then: Joi.required(),
+    otherwise: Joi.optional().allow(''),
+  }),
+  // host:port of a testnet node, TLS.
+  CONCORDIUM_GRPC_ENDPOINT: Joi.string()
+    .pattern(/^[^\s/:]+:\d{1,5}$/)
+    .empty('')
+    .default(DEFAULT_CONCORDIUM_GRPC_ENDPOINT),
 });

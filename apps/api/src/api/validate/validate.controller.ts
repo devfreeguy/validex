@@ -77,6 +77,13 @@ export class ValidateController {
     return this.validateService.getComparison(comparisonId);
   }
 
+  // Free, like every read. Declared above ':analysisId' so the more specific
+  // route reads first.
+  @Get(':analysisId/verify')
+  async verifyReport(@Param('analysisId') analysisId: string) {
+    return this.validateService.verifyReport(analysisId);
+  }
+
   @Get(':analysisId')
   async getAnalysis(@Param('analysisId') analysisId: string) {
     return this.validateService.getAnalysis(analysisId);

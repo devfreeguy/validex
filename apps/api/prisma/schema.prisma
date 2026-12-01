@@ -66,6 +66,7 @@ model Analysis {
   completedAt      DateTime?
 
   validatorResults ValidatorResult[]
+  reportAnchor     ReportAnchor?
 
   @@index([analysisId])
   @@index([domain, status])
@@ -94,6 +95,30 @@ model ValidatorResult {
   @@index([analysisId])
   @@index([validatorId])
   @@map("validator_results")
+}
+
+enum ReportAnchorStatus {
+  pending
+  submitted
+  finalized
+  failed
+}
+
+/** One on-chain Register Data record of an analysis report's hash. */
+model ReportAnchor {
+  id           String             @id @default(cuid())
+  analysisId   String             @unique
+  network      String
+  reportHash   String
+  txHash       String?
+  status       ReportAnchorStatus @default(pending)
+  errorMessage String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  analysis     Analysis           @relation(fields: [analysisId], references: [analysisId])
+
+  @@map("report_anchors")
 }
 
 /**
