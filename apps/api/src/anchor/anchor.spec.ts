@@ -46,10 +46,14 @@ jest.mock('@/api/validate/cuid.loader', () => {
 const GENESIS =
   '4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796';
 const BLOCK_TIME = '2026-12-01T10:00:00.000Z';
+const ANCHOR_ACCOUNT = 'anchor-account';
 
 /** Stands in for a testnet node and the parts of the SDK that are used. */
 function fakeConcordium() {
-  const chain = new Map<string, { status: string; data: string | null }>();
+  const chain = new Map<
+    string,
+    { status: string; data: string | null; sender?: string }
+  >();
   const node = {
     genesis: GENESIS,
     getConsensusStatus: jest.fn(async () => ({ genesisBlock: node.genesis })),
@@ -59,6 +63,7 @@ function fakeConcordium() {
       chain.set(hash, {
         status: 'finalized',
         data: Buffer.from(tx.data).toString('hex'),
+        sender: ANCHOR_ACCOUNT,
       });
       return hash;
     }),
@@ -68,7 +73,10 @@ function fakeConcordium() {
       const summary =
         tx.data === null
           ? { transactionType: 'failed' }
-          : { dataRegistered: { data: tx.data } };
+          : {
+              dataRegistered: { data: tx.data },
+              sender: tx.sender ?? ANCHOR_ACCOUNT,
+            };
       return { status: tx.status, outcome: { blockHash: 'block', summary } };
     }),
     waitForTransactionFinalization: jest.fn(async (hash: string) => {
@@ -81,7 +89,10 @@ function fakeConcordium() {
   const core = {
     parseWallet: jest.fn((text: string) => JSON.parse(text)),
     buildAccountSigner: jest.fn(() => 'signer'),
-    AccountAddress: { fromBase58: (address: string) => address },
+    AccountAddress: {
+      fromBase58: (address: string) => address,
+      toBase58: (address: string) => address,
+    },
     DataBlob: class {
       constructor(readonly bytes: ArrayBuffer) {}
     },
@@ -181,7 +192,7 @@ describe('Concordium report anchoring', () => {
   const keyPath = join(dir, 'anchor.export');
   writeFileSync(
     keyPath,
-    JSON.stringify({ value: { address: 'anchor-account' } }),
+    JSON.stringify({ value: { address: ANCHOR_ACCOUNT } }),
   );
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -475,6 +486,7 @@ describe('Concordium report anchoring', () => {
           onChainData: `validex:v1:${id}:${reportHash}`,
           txHash: 'tx1',
           explorerUrl: 'https://ccdexplorer.io/testnet/transaction/tx1',
+          sender: ANCHOR_ACCOUNT,
           finalizedAt: BLOCK_TIME,
         },
       });
@@ -493,6 +505,31 @@ describe('Concordium report anchoring', () => {
       expect(data.matches).toBe(false);
       expect(data.reportHash).toBe(hashReport(stored));
       expect(data.onChainData).not.toContain(data.reportHash);
+    });
+
+    it('does not match correct data sent from another account', async () => {
+      const { id, validate, sdk, report } = await anchored();
+      expect(sdk.chain.get('tx1')!.sender).toBe(ANCHOR_ACCOUNT);
+      sdk.chain.get('tx1')!.sender = 'someone-else';
+
+      const { data } = await validate.verifyReport(id);
+
+      expect(data.matches).toBe(false);
+      expect(data.sender).toBe('someone-else');
+      expect(data.onChainData).toBe(
+        `validex:v1:${id}:${report.meta.anchor!.reportHash}`,
+      );
+    });
+
+    it('answers 503 when the anchor account cannot be determined', async () => {
+      const { id, validate, sdk } = await anchored();
+      sdk.core.parseWallet.mockImplementation(() => {
+        throw new Error('bad file');
+      });
+
+      await expect(validate.verifyReport(id)).rejects.toThrow(
+        ServiceUnavailableException,
+      );
     });
 
     it('does not match a transaction anchoring another analysis', async () => {

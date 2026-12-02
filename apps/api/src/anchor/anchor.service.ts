@@ -35,7 +35,12 @@ export type ChainTransaction =
   | { status: 'pending' }
   /** Finalized, but not a successful Register Data transaction. */
   | { status: 'rejected' }
-  | { status: 'finalized'; data: string; finalizedAt: string };
+  | {
+      status: 'finalized';
+      data: string;
+      sender: string;
+      finalizedAt: string;
+    };
 
 export interface VerifyResult {
   /** null until the anchor is finalized. */
@@ -45,6 +50,8 @@ export interface VerifyResult {
   onChainData?: string | null;
   txHash?: string;
   explorerUrl?: string;
+  /** Account that sent the transaction. */
+  sender?: string | null;
   finalizedAt?: string | null;
 }
 
@@ -71,6 +78,7 @@ function registeredData(outcome: FinalizedOutcome): string | null {
 export class AnchorService {
   private readonly logger = new Logger(AnchorService.name);
   private client?: Promise<NodeClient>;
+  private anchorAddress?: Promise<string>;
 
   constructor(
     private readonly config: ConcordiumConfigService,
@@ -178,16 +186,33 @@ export class AnchorService {
       });
     }
 
+    // Only the anchor account's own transactions count. Without this, anyone
+    // could register matching data from their own account.
+    let anchorAddress: string;
+    try {
+      anchorAddress = await this.getAnchorAddress();
+    } catch (err) {
+      this.logger.error(errorMessage(err));
+      throw new ServiceUnavailableException({
+        success: false,
+        error: 'The anchor account is not available. Try again later.',
+      });
+    }
+
     const reportHash = hashReport(storedReport);
     const finalized = transaction.status === 'finalized' ? transaction : null;
 
     return {
-      matches: finalized?.data === anchorData(analysisId, reportHash),
+      matches:
+        finalized !== null &&
+        finalized.sender === anchorAddress &&
+        finalized.data === anchorData(analysisId, reportHash),
       status: 'finalized',
       reportHash,
       onChainData: finalized?.data ?? null,
       txHash: anchor.txHash,
       explorerUrl: this.config.explorerTxUrl(anchor.txHash),
+      sender: finalized?.sender ?? null,
       finalizedAt: finalized?.finalizedAt ?? null,
     };
   }
@@ -248,10 +273,17 @@ export class AnchorService {
     const data = registeredData(status.outcome);
     if (data === null) return { status: 'rejected' };
 
+    const sender =
+      status.outcome.summary && 'sender' in status.outcome.summary
+        ? core.AccountAddress.toBase58(status.outcome.summary.sender)
+        : null;
+    if (sender === null) return { status: 'rejected' };
+
     const block = await client.getBlockInfo(status.outcome.blockHash);
     return {
       status: 'finalized',
       data,
+      sender,
       finalizedAt: block.blockSlotTime.toISOString(),
     };
   }
@@ -298,6 +330,19 @@ export class AnchorService {
       throw new Error('The configured Concordium node is not on testnet');
     }
     return client;
+  }
+
+  /** The anchor account's address. Public, so it is kept after the first read. */
+  private getAnchorAddress(): Promise<string> {
+    this.anchorAddress ??= this.sdkLoader
+      .load()
+      .then(({ core }) => this.loadWallet(core))
+      .then((wallet) => wallet.address)
+      .catch((err: unknown) => {
+        this.anchorAddress = undefined;
+        throw err;
+      });
+    return this.anchorAddress;
   }
 
   /**

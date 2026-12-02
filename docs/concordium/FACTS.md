@@ -2,7 +2,7 @@
 
 Checked live on **30 November 2026** against Concordium **testnet**. Probe scripts are in `scripts/concordium-spike/`. Their raw output goes to `scripts/concordium-spike/out/`, which is not committed, so the responses that matter are copied here (trimmed).
 
-Nothing was broadcast on chain. No account was created or funded. Every signature used a random throwaway key.
+Until 2 December 2026 nothing was broadcast and every signature used a random throwaway key. Item 5 was then closed with one real Register Data transaction (see 5.1) from a funded testnet account; nothing else was sent.
 
 ## Status
 
@@ -12,11 +12,11 @@ Nothing was broadcast on chain. No account was created or funded. Every signatur
 | 2 | Indexer | **VERIFIED** | none |
 | 3 | MCP JSON-RPC | **VERIFIED** | none (output shape differs from REFERENCE.md) |
 | 4 | `@x402/concordium` | **VERIFIED** | none (settlement not exercised, see 4.9) |
-| 5 | `@concordium/web-sdk` | **FAILED** (partly): send and finalization of our own transaction not run | PRD-01, PRD-03 |
+| 5 | `@concordium/web-sdk` | **VERIFIED** (2 December 2026): real send, finalization, read back and key file | none |
 | 6 | Browser wallet | **FAILED** (partly): no real wallet connect or signature | PRD-05 |
 | 7 | Accounts needed | **VERIFIED** (documented only) | none |
 
-Both FAILED items need a funded testnet account or a browser wallet, which only a human can set up (item 7).
+Item 6 needs a browser wallet, which only a human can set up (item 7). Item 5 was closed once a funded account existed.
 
 ## Read this first: surprises that change later PRDs
 
@@ -449,17 +449,17 @@ The client built a payload from live chain state (real nonce, expiry 295 s ahead
 
 A successful `verify` and any `settle`. They need a funded sender and sponsor. The settlement fee is therefore unmeasured. PRD-04's own acceptance run covers this.
 
-## 5. `@concordium/web-sdk`: FAILED (partly)
+## 5. `@concordium/web-sdk`: VERIFIED
 
 Current version **12.1.0** (major 12). Script: `05-websdk.mjs`, `09-cjs.cjs`, `10-cost.mjs`.
 
 | Question | Status |
 |---|---|
 | Build and sign Register Data with an account key | VERIFIED locally |
-| Send it and wait for finalization | **FAILED: not run.** No funded testnet account was available |
+| Send it and wait for finalization | **VERIFIED** live, 2 December 2026 (see 5.1) |
 | Maximum data size | VERIFIED: 256 bytes |
 | Read a finalized transaction back by hash | VERIFIED live |
-| Key file format and loading | VERIFIED against a synthetic file only. **A real exported file was not tested** |
+| Key file format and loading | **VERIFIED** with a real wallet export (see 5.5) |
 
 ### 5.1 Build, sign, send
 
@@ -483,13 +483,25 @@ const outcome = await client.waitForTransactionFinalization(hash, 60_000);
 
 Notes: signing mutates the built transaction, so signing the same object twice throws `Duplicate signature found`. `Transaction.toJSON` failed on a finalized object; call it on the signable one.
 
+**Live run, 2 December 2026** (through `ConcordiumSdkLoader`, with the same code the anchor job uses). Account `4eVSLCH7iXThVzzLnquGukWM8dizcHkKRAR3NgJN1BgFCwtHLs`, balance before 20,000 CCD (20000000000 microCCD), testnet genesis hash confirmed.
+
+| Item | Value |
+|---|---|
+| Data (87 bytes, UTF-8) | `validex:v1:facts-item5:d4968120718b7578ca2bbb210a645a1f33bf22677bbcea878ab3b577f9d8daa5` |
+| Transaction | `b5d07b0ada297f87cbe6b059fb021882a8132273e7a0224ef08851a56b1a2de5` |
+| Explorer | https://ccdexplorer.io/testnet/transaction/b5d07b0ada297f87cbe6b059fb021882a8132273e7a0224ef08851a56b1a2de5 |
+| Block | `2052e53ac2ac3b33cd58cf4a3d77711b489547f3d40d0c26ff3cb9048b7d449c`, finalized `2026-12-02T10:55:06.605Z` |
+| Fee | **4.568493 CCD** (4568493 microCCD, 550 energy). The balance fell by exactly that amount |
+| Read back | `getBlockItemStatus` gave `finalized`, `registerData`, sender equal to the account, data equal to what was sent |
+| Explorer rendering | The ccdexplorer page shows the transaction type "data registered", the cost and 550 NRG, and the data as the **raw hex string** (`76616c696465783a76313a...`), **not readable text**. The page was fetched as HTML, not opened in a browser, and CCDScan was not checked |
+
 ### 5.2 Size limit
 
 `new DataBlob(256 bytes)` works. 257 throws `A data blob's size cannot exceed 256 bytes`. This is the SDK's check; an oversized transaction was not submitted.
 
 ### 5.3 Fee
 
-32 bytes of data: 495 energy. Chain parameters give `euroPerEnergy` 1/50000 and about 444 CCD per euro, so about **4.4 CCD**. A real finalized Register Data transaction (564 energy) cost 5.053856 CCD.
+32 bytes of data: 495 energy. Chain parameters give `euroPerEnergy` 1/50000 and about 444 CCD per euro, so about **4.4 CCD**. A real finalized Register Data transaction (564 energy) cost 5.053856 CCD. Our own 87 byte transaction (550 energy) cost 4.568493 CCD, so budget about 4.6 CCD per anchor.
 
 ### 5.4 Read back by hash
 
@@ -511,11 +523,13 @@ const block = await client.getBlockInfo(st.outcome.blockHash); // block.blockSlo
  "blockSlotTime":"2026-11-30T13:48:54.228Z","blockHeight":"51493937"}
 ```
 
-An unknown hash throws gRPC `NOT_FOUND`. That sample's data starts with a CBOR map. Whether an explorer shows plain UTF-8 bytes as readable text is **unverified** (matters for PRD-03 acceptance).
+An unknown hash throws gRPC `NOT_FOUND`. That sample's data starts with a CBOR map. ccdexplorer shows our plain UTF-8 bytes as hex, not text (see 5.1).
 
 ### 5.5 Key files
 
-`parseWallet(string)` expects the export shape `{ type, v, environment, value: { address, credentials, accountKeys: { keys: { "0": { keys: { "0": { signKey, verifyKey } }, threshold } }, threshold } } }`. `buildAccountSigner(wallet)` accepts the parsed object. A synthetic file with a random key parsed and signed. Concordium's guide says the private key export is a file for `concordium-client`; whether it matches this shape exactly must be confirmed with a real file.
+A real export from the Concordium Wallet browser extension was loaded on 2 December 2026. It is a JSON file named `<address>.export` with top level keys `type` (`concordium-browser-wallet-account`), `v` (0), `environment` (`testnet`) and `value`. `parseWallet(text)` accepted it, `wallet.value.address` equalled the file name, and `buildAccountSigner(wallet)` signed the transaction in 5.1. The synthetic shape described below was therefore right. Contents were never printed.
+
+`parseWallet(string)` expects `{ type, v, environment, value: { address, credentials, accountKeys: { keys: { "0": { keys: { "0": { signKey, verifyKey } }, threshold } }, threshold } } }`.
 
 ### 5.6 gRPC limits
 

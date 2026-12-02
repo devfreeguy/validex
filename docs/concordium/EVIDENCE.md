@@ -48,17 +48,41 @@ For `stripe.com`: "No Concordium-registered agent is hosted on this domain."
 
 ## PRD-03: Report anchoring
 
-**Live acceptance has not been run.** No funded anchor signer key file was available, so no Register Data transaction has been sent from a Validex account and FACTS.md item 5 is still FAILED. There are no anchor links to record, and whether the explorer shows the data as readable text is unknown.
+Run on **2 December 2026**, locally on Algorand testnet and Concordium testnet. The API was the built `dist/main.js` with `CONCORDIUM_ANCHOR_ENABLED=true`, a throwaway local Postgres (all migrations applied) and a temporary local Redis (the Redis URL in `.env` was not edited). Both containers were stopped afterwards.
 
-Run on **1 December 2026**: the compiled API against a throwaway local Postgres (all migrations applied) and Redis, with the real SDK and the public testnet node. `sendTransaction` was replaced, so **nothing was broadcast**. It returned the hash of someone else's finalized Register Data transaction (FACTS.md 5.4), and the key file held a random key.
+### Anchor account
 
-| Check | Result |
+Account `4eVSLCH7iXThVzzLnquGukWM8dizcHkKRAR3NgJN1BgFCwtHLs` (the file name matches the address the SDK resolved from the key file). It received 20,000 CCD from the faucet.
+
+### Payment
+
+| Item | Value |
 |---|---|
-| `trust` analysis of `example.com`, anchoring enabled | `meta.anchor` pending, then finalized by the BullMQ worker |
-| SDK load, testnet genesis check, build and sign | passed |
-| Wait for finalization and read back | passed against the borrowed transaction |
-| `/verify` | `matches: false`, as expected for an unrelated transaction |
-| Report hash before and after Postgres storage | equal |
-| Anchoring disabled | no `meta.anchor`; `/verify` returned `matches: null`, `not_anchored` |
+| Request | `POST /v1/validate/full` for `stripe.com`, `refresh: true`: 402, then 201 with a payment |
+| Amount | 0.35 test USDC (asset `10458941`), payer `D5UESDKE...ZXGR2Y5FEA` (the PRD-02 payer, derived from `TEST_WALLET_MNEMONIC` as HD account 0), payTo `XDF3Q2QC...EUSPM4LZWY` |
+| Settlement transaction | [TKEZLPFA...RTQ](https://lora.algokit.io/testnet/transaction/TKEZLPFA72XRTAFEHCNNMACGO62IL4MBXL4TU5RJOY7ZHFNNIRTQ), round 69822980, confirmed through the public indexer |
+| Payer test USDC | 13.91 before, 13.56 after |
 
-A `matches: true` result has only been produced in tests with a mocked chain.
+### Anchor
+
+| Item | Value |
+|---|---|
+| Analysis ID | `val_jx8gjk0hn83r4hgg7y4ife1f` (score 95.9, grade A+) |
+| Report hash | `55bad766b92a33c3d0964889e7b76e43cdcacfb3d82339d4904dad7f594d101b` |
+| On-chain data | `validex:v1:val_jx8gjk0hn83r4hgg7y4ife1f:55bad766b92a33c3d0964889e7b76e43cdcacfb3d82339d4904dad7f594d101b` |
+| Transaction | [5a656615...fda0ea3](https://ccdexplorer.io/testnet/transaction/5a6566156fa9ba0a4f4fb4513d4a2906b4b51916e4af3012396234829fda0ea3) |
+| Block | `ec916e53dedce54e34c1680b7744c84859f2c8e6bd585eb6e381acde82c22a8c`, finalized `2026-12-02T11:06:24.605Z` |
+| Fee | **4.709701 CCD** (567 energy), paid by the anchor account. Balance 19995.431507 before, 19990.721806 after |
+| Status | The POST response had `meta.anchor.status: "pending"`. About half a minute later `GET /v1/validate/:analysisId` showed `finalized` with `txHash` and `explorerUrl` |
+
+### Verify
+
+`GET /v1/validate/val_jx8gjk0hn83r4hgg7y4ife1f/verify` returned `matches: true`, `status: "finalized"`, `sender: 4eVSLCH7iXThVzzLnquGukWM8dizcHkKRAR3NgJN1BgFCwtHLs` (the configured anchor account), the `onChainData` above and `finalizedAt`. That the check fails for another sender is covered by a test with a mocked chain, not by a live run.
+
+### Explorer
+
+The explorer URL returns HTTP 200. The page was fetched as HTML; it was **not opened in a browser** (the browser extension was not connected). It shows the type "data registered", the cost and 567 NRG. **It shows the data as a raw hex string, not readable text**: the page contains `76616c696465783a76313a...` and no `validex:v1:` text. CCDScan was not checked. Anyone reading the anchor by eye must decode the hex or use `/verify`.
+
+### Earlier checks
+
+An earlier run sent nothing to chain (a borrowed transaction stood in for the send). It showed that the report hash survives a Postgres round trip and that, with anchoring disabled, there is no `meta.anchor` and `/verify` returns `matches: null`, `status: "not_anchored"`.
