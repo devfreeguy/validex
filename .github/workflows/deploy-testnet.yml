@@ -1,0 +1,154 @@
+name: Deploy Testnet
+
+# Concordium testnet deployment (testnet.validex.space). Triggered only by
+# pushes to feat/concordium (and by hand). Separate from deploy.yml: its own
+# images (validex-testnet-api / validex-testnet-migrator, tags testnet-<sha>),
+# app directory, container, database and Redis prefix, so production is never
+# built, pulled, migrated or restarted from here.
+
+on:
+  push:
+    branches: [feat/concordium]
+  workflow_dispatch: {}
+
+concurrency:
+  group: testnet-deploy
+  cancel-in-progress: false
+
+env:
+  IMAGE_OWNER: devfreeguy
+  REPO_NAME: validex-testnet
+
+jobs:
+  verify:
+    name: Verify (apps/api)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.15.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --filter api... --frozen-lockfile
+
+      - name: Lint
+        run: pnpm --filter api lint
+
+      - name: Build
+        run: pnpm --filter api build
+
+      - name: Test
+        run: pnpm --filter api test
+
+  build-and-push:
+    name: Build & push images
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_tag: ${{ steps.tag.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute image tag
+        id: tag
+        run: echo "value=testnet-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The VM is arm64, so only that platform is built. The tags are testnet-
+      # only: this workflow never writes validex-api, validex-migrator or any
+      # :latest.
+      - name: Build & push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: production
+          platforms: linux/arm64
+          push: true
+          tags: ghcr.io/${{ env.IMAGE_OWNER }}/${{ env.REPO_NAME }}-api:${{ steps.tag.outputs.value }},ghcr.io/${{ env.IMAGE_OWNER }}/${{ env.REPO_NAME }}-api:testnet
+          cache-from: type=gha,scope=testnet
+          cache-to: type=gha,mode=max,scope=testnet
+
+      - name: Build & push migrator image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: migrator
+          platforms: linux/arm64
+          push: true
+          tags: ghcr.io/${{ env.IMAGE_OWNER }}/${{ env.REPO_NAME }}-migrator:${{ steps.tag.outputs.value }},ghcr.io/${{ env.IMAGE_OWNER }}/${{ env.REPO_NAME }}-migrator:testnet
+          cache-from: type=gha,scope=testnet
+          cache-to: type=gha,mode=max,scope=testnet
+
+  deploy:
+    name: Deploy to OCI VM
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync deploy files
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_KEY }}
+          source: "deploy/testnet/compose.yml,deploy/testnet/deploy.sh"
+          target: "/opt/apps/validex-testnet"
+          strip_components: 2
+          overwrite: true
+
+      - name: Run deploy script
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_KEY }}
+          envs: IMAGE_OWNER,REPO_NAME,IMAGE_TAG,GHCR_USER,GHCR_TOKEN
+          script: |
+            chmod +x /opt/apps/validex-testnet/deploy.sh
+            /opt/apps/validex-testnet/deploy.sh
+        env:
+          IMAGE_OWNER: ${{ env.IMAGE_OWNER }}
+          REPO_NAME: ${{ env.REPO_NAME }}
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          GHCR_USER: ${{ secrets.GHCR_USER }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Public smoke check
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS https://testnet.validex.space/v1/health | grep -q '"network":"testnet"'; then
+              echo "testnet.validex.space is up"
+              break
+            fi
+            if [ "$attempt" = 6 ]; then echo "testnet.validex.space did not report testnet" >&2; exit 1; fi
+            sleep 10
+          done
+          curl -fsS https://api.validex.space/v1/health

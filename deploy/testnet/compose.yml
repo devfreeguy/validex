@@ -1,0 +1,37 @@
+# Testnet deployment (testnet.validex.space): its OWN compose project in
+# /opt/apps/validex-testnet on the server, deployed by
+# .github/workflows/deploy-testnet.yml through deploy/testnet/deploy.sh. Not
+# part of deploy/compose.yml, which is production.
+#
+# Two files in that directory, both server state and never in the repo:
+#   .env       the application's settings and secrets (from env.example)
+#   image.env  which image runs; written by deploy.sh after a healthy deploy
+#
+# By hand, always name image.env: docker compose --env-file image.env ps
+name: validex-testnet
+
+services:
+  # A service name of its own: it is a DNS alias on the shared network.
+  validex-testnet-api:
+    image: ghcr.io/${IMAGE_OWNER:?set in image.env}/${REPO_NAME:?set in image.env}-api:${IMAGE_TAG:?set in image.env}
+    container_name: validex-testnet-api
+    restart: unless-stopped
+    shm_size: '256mb'
+    # Production shares the same 2 CPUs.
+    cpus: ${TESTNET_CPUS:-0.5}
+    mem_limit: ${TESTNET_MEM_LIMIT:-1g}
+    ports:
+      # Loopback only, behind Caddy. Production is on 3003.
+      - '127.0.0.1:3008:3008'
+    env_file:
+      - .env
+    volumes:
+      # The Concordium anchor account's key file: on the server only, mode 600,
+      # read only here. CONCORDIUM_ANCHOR_KEY_PATH points at the right-hand path.
+      - /opt/apps/validex-testnet/secrets/anchor.export:/run/secrets/anchor.export:ro
+    networks:
+      - alpha
+
+networks:
+  alpha:
+    external: true
