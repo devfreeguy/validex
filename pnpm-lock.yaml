@@ -196,6 +196,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@concordium/browser-wallet-api-helpers':
+        specifier: ~3.3.0
+        version: 3.3.0(@concordium/web-sdk@12.1.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0))(@protobuf-ts/runtime-rpc@2.11.1)
+      '@concordium/web-sdk':
+        specifier: ~12.1.0
+        version: 12.1.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
       '@radix-ui/react-dialog':
         specifier: ^1.1.23
         version: 1.1.23(@types/react-dom@19.2.7(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -513,6 +519,12 @@ packages:
   '@colors/colors@1.5.0':
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
+
+  '@concordium/browser-wallet-api-helpers@3.3.0':
+    resolution: {integrity: sha512-rs0oahrCXqFjGJo0ZFz0XDQ4w5+jTLfqbX5bqOlPspq69U22O4pbzg7F7vrjZmrUaVujPO8vSOf/GeKfYIF5dQ==}
+    peerDependencies:
+      '@concordium/web-sdk': ^12.0.2
+      '@protobuf-ts/runtime-rpc': ^2.9.1
 
   '@concordium/rust-bindings@4.1.0':
     resolution: {integrity: sha512-3rblON3fFq01/qFtBcDnBMaQF9h1nHy5a/a/t5UfXM63mHBvhWEqN3xj6Lcd89NpwsKTnLnxJs5XOvT0+56EKA==}
@@ -6359,6 +6371,11 @@ snapshots:
 
   '@colors/colors@1.5.0':
     optional: true
+
+  '@concordium/browser-wallet-api-helpers@3.3.0(@concordium/web-sdk@12.1.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0))(@protobuf-ts/runtime-rpc@2.11.1)':
+    dependencies:
+      '@concordium/web-sdk': 12.1.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
+      '@protobuf-ts/runtime-rpc': 2.11.1
 
   '@concordium/rust-bindings@4.1.0': {}
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, GitFork, Menu, Zap } from 'lucide-react';
+import { BadgeCheck, BookOpen, GitFork, Menu, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 
 const NAV_LINKS = [
   { href: '/app', label: 'Validate', icon: Zap },
+  { href: '/verify', label: 'Get verified', icon: BadgeCheck },
   { href: '/docs', label: 'Docs', icon: BookOpen },
 ];
 const GITHUB_URL = 'https://github.com/devfreeguy/validex';

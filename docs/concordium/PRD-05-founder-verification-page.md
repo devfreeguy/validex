@@ -70,3 +70,16 @@ A founder with a testnet wallet completes every step end to end, `check_badge` r
 ## Commit
 
 `feat(web): add concordium agent verification flow for founders`
+
+## Amendments (7 December 2026)
+
+Where these differ from the text above, these are what was built.
+
+1. **No key file script.** The suggested script that signs the registration with a key file was dropped, with the owner's approval. The chain steps are proven through the real page with the browser wallet; the endpoints are unit tested.
+2. **One more endpoint.** `GET /v1/concordium/transaction/:hash` reports `pending`, `finalized` or `failed`, so the page can wait for finalization. It is limited to 240 requests per hour per IP.
+3. **The rate limit is per endpoint.** 10 requests per hour per IP on each POST route, so one registration with a retry does not lock the founder out. It is held in memory.
+4. **Sign-ready payloads carry the schema.** `register-payload` and `set-uri-payload` add the contract's on-chain schema to the builder output.
+5. **The badge endpoint finds the token.** `POST /v1/concordium/badge` takes the owner account, card URL and card hash, finds the new token in the indexer, and returns `get_badge_json` with `tokenId` and `badge`.
+6. **Card path.** The default stays `/.well-known/agent-card.json` and can be edited, because some hosts do not serve dot folders. The test used `/agent-card.json`.
+7. **Hosting.** `deploy-testnet` deploys the API only. The page was run locally at `http://localhost:3000` against the testnet API. Hosting it for judges is left to PRD-06.
+8. **Final step.** The page also shows the Algorand settlement transaction of the trust check.

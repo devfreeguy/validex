@@ -179,3 +179,29 @@ On **7 December 2026** the unused `payto.export` and `payer.export` were shredde
 | Paid call | `POST /v1/validate/trust`, `stripe.com`: HTTP 201, report `val_zujil1l01njk6hq6ru76ha87`, score 100 |
 | Payment | [f2bbad35...98739b](https://ccdexplorer.io/testnet/transaction/f2bbad358284b21edc46e1dff02464333112a683b18696752b64c4492b98739b): 5 CCD to payTo, sponsor fee 6.703695 CCD, sender fee 0 |
 | Anchor | [a208c16f...c675d6](https://ccdexplorer.io/testnet/transaction/a208c16fdfe2225e77068c7f09276629e47aaa2a954d6b394082ce5862c675d6), `/verify` returned `matches: true`, `finalized` |
+
+## PRD-05: Founder verification page
+
+Run on **7 December 2026**. The page ran locally at `http://localhost:3000/verify` against `https://testnet.validex.space` (image `testnet-7e3ddc9c30f816bef7db391ac2da114c0bfee3c9`). The founder signed in the Concordium browser wallet; no key file was used.
+
+| Item | Value |
+|---|---|
+| Founder account | `3dqQB5JFfezgm7iCzMAUYCspwutdQoiJBMbGN5HzoHwoBjyScm` |
+| Card URL | https://splendid-marigold-6decdf.netlify.app/agent-card.json |
+| Agent | token 1984, badge `JyP9XWaPZZ8CXSiiufo8S` |
+| Registration (`CIS-8004.register`) | [9090172c...e35f39](https://ccdexplorer.io/testnet/transaction/9090172cf5499c0931c9a85dd5c510a082b43e3805899f256213dee7a9e35f39), fee 26.898473 CCD, card SHA-256 `419eda5048cd33d591b2b1a6c948e046a5c4ecc37ccef694e485ad4ed73c02a5` |
+| Hash update (`CIS-8004.setAgentURI`) | [1c6e91f0...96ed44](https://ccdexplorer.io/testnet/transaction/1c6e91f0cffb3254f4d760059f5a3d49acc0bdc84e3d24021cf61a513596ed44), fee 20.716904 CCD, card SHA-256 `605ec3964cf515d93ee7eb6e6c9f4e49e267d27c5626becbb27758f9ab0e075b` (card with the badge) |
+| Badge check | [`check_badge`](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9XWaPZZ8CXSiiufo8S?network=testnet): `badge_valid: true`, `issues: []`, `Active`; `verify_agent_card`: `match: true` |
+| Founder balance | 20,000 CCD before, 19,952.384623 CCD after |
+
+Both uploaded files were fetched from Netlify with `curl.exe` and hashed to the same SHA-256 as the local files.
+
+### Trust check paid through the web app
+
+| Item | Value |
+|---|---|
+| Result | `concordium_agent` scored **10 of 10** for `splendid-marigold-6decdf.netlify.app` |
+| Payment | [FPPJTR7T...USCA](https://lora.algokit.io/testnet/transaction/FPPJTR7TQLWU5DUHOKJCG5P4FALCLDZCZJJFQ3N3RF7O7QX4USCA): 0.05 test USDC (asset `10458941`), round 69996377, confirmed on the public indexer |
+| Payer | `D5UESDKEG5JVWORZABGCDUEJROBC4Z7VYPECLOVD5UA3H55ZZXGR2Y5FEA`, Pera on a phone, 13.56 USDC before, 13.51 after |
+
+This is also the web app payment PRD-04 had not run. The first choice of payer was the address testnet receives at, which would only have paid itself, so a second account was used.
