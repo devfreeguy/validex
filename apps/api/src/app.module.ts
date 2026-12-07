@@ -20,6 +20,7 @@ import { EngineModule } from '@/engine/engine.module';
 import { X402Module } from '@/x402/x402.module';
 import { HealthModule } from '@/health/health.module';
 import { WellKnownModule } from '@/well-known/well-known.module';
+import { FounderModule } from '@/api/concordium/founder.module';
 
 @Module({
   imports: [
@@ -64,6 +65,7 @@ import { WellKnownModule } from '@/well-known/well-known.module';
     EntityModule,
     ValidatorsModule,
     ValidateModule,
+    FounderModule,
   ],
 })
 export class AppModule {}
