@@ -376,7 +376,7 @@ Required: `network`, `sender`. Optional: `agent_uri`, `metadata_hash_hex`, `init
 }
 ```
 
-`build_set_agent_uri` has the same shape (`receive_name: "CIS-8004.setAgentURI"`), with `token_id` as 8 byte little endian hex.
+`build_set_agent_uri` has the same shape (`receive_name: "CIS-8004.setAgentURI"`). Its `token_id` input is the decimal token number: on 7 December 2026 the little endian hex form was refused with ``config error: `token_id` not a u64``.
 
 ## 4. `@x402/concordium`: VERIFIED
 

@@ -86,3 +86,41 @@ The explorer URL returns HTTP 200. The page was fetched as HTML; it was **not op
 ### Earlier checks
 
 An earlier run sent nothing to chain (a borrowed transaction stood in for the send). It showed that the report hash survives a Postgres round trip and that, with anchoring disabled, there is no `meta.anchor` and `/verify` returns `matches: null`, `status: "not_anchored"`.
+
+## Testnet deployment
+
+On **7 December 2026**, `https://testnet.validex.space` was deployed from the `staging` branch by `.github/workflows/deploy-testnet.yml`, beside production on the same VM.
+
+| Check | Result |
+|---|---|
+| `https://testnet.validex.space/v1/health` | 200, `network: testnet` |
+| `https://api.validex.space/v1/health` | 200, `network: mainnet` |
+| Production container | `validex-api:0dee0fccad44230b3e0015493544f05f60de121b`, not restarted |
+| Anchor key in the testnet container | mounted read only; the container (uid 0) can read it and cannot write it; mode 600 on the server |
+| Testnet logs | no permission errors |
+
+A report has **not** yet been anchored through this deployment: no paid call was made against it. The anchoring evidence above is from the local run.
+
+## PRD-01: Validex as a verified agent
+
+Run on **7 December 2026** with `scripts/concordium/register-agent.mjs`, on the owner's machine.
+
+| Item | Value |
+|---|---|
+| Owner account | `4Ynxuc9yQyzowNajsFd6BZnj4LXKBq2jrbQiv38xXUJnSUnzu3` |
+| Agent URI | https://testnet.validex.space/.well-known/agent-card.json |
+| Token ID | 1948 |
+| Badge | `JyP9WqB42dAnexAd7SZxc` |
+| Registration (`CIS-8004.register`) | [bff5193e...a4cf46](https://ccdexplorer.io/testnet/transaction/bff5193e13c974fe5d57f11bf1e2c7708260d31edccbc4d4606b859a12a4cf46), fee 26.337201 CCD, card SHA-256 `4df97e4cb609adcb1bb666d048ca5565a435f91128e85e4b73cfe434935afd1b` (card without the badge) |
+| Hash update (`CIS-8004.setAgentURI`) | [bdcc87a5...b15e2d](https://ccdexplorer.io/testnet/transaction/bdcc87a56b4d2aa286280488909f14237121c8aa2dbea248147dd395feb15e2d), fee 20.231561 CCD, card SHA-256 `b75f75e73ba96084e03420a8ecec9b181763f1dfd989a23302a78f595e89529c` (card with the badge) |
+
+Both explorer pages returned HTTP 200; they were not opened in a browser.
+
+### Acceptance
+
+- [`check_badge`](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9WqB42dAnexAd7SZxc?network=testnet): `badge_valid: true`, `issues: []`, `status: Active`, every check true.
+- `verify_agent_card` for token 1948: `match: true`. The registry fetched the live URL (HTTP 200, 4960 bytes) and its SHA-256 equals the on-chain hash.
+- `/.well-known/agent.json`, `/llms.txt` and the footer of the API home page on testnet show the badge check link. Production shows none.
+
+The public gRPC node returned HTTP 502 several times while the script waited or prepared. No transaction was sent twice: the account sent exactly two (its next nonce is 3).
+

@@ -3,5 +3,8 @@
   "registerTx": "bff5193e13c974fe5d57f11bf1e2c7708260d31edccbc4d4606b859a12a4cf46",
   "registerFeeMicroCcd": "26337201",
   "tokenId": 1948,
-  "badge": "JyP9WqB42dAnexAd7SZxc"
+  "badge": "JyP9WqB42dAnexAd7SZxc",
+  "cardSha256": "b75f75e73ba96084e03420a8ecec9b181763f1dfd989a23302a78f595e89529c",
+  "setUriTx": "bdcc87a56b4d2aa286280488909f14237121c8aa2dbea248147dd395feb15e2d",
+  "setUriFeeMicroCcd": "20231561"
 }

@@ -130,6 +130,15 @@ chmod 600 "$image_env_tmp"
 mv -f "$image_env_tmp" image.env
 image_env_tmp=""
 
+# Every deploy has its own tag, so older ones pile up on the shared disk.
+# Remove all other testnet tags (a rollback pulls its image again). Only the
+# two validex-testnet repositories are listed, never production's.
+for repo in "ghcr.io/${IMAGE_OWNER}/${REPO_NAME}-api" "ghcr.io/${IMAGE_OWNER}/${REPO_NAME}-migrator"; do
+  docker image ls --format '{{.Repository}}:{{.Tag}}' "$repo" |
+    grep -v -e ":${IMAGE_TAG}\$" -e ':<none>$' |
+    xargs -r docker image rm || true
+done
+
 # Dangling images only: nothing tagged, so production's images are not touched.
 docker image prune -f || true
 

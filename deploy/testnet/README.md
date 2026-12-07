@@ -32,7 +32,11 @@ shared with production except the Postgres and Redis containers and the
 `deploy.sh` refuses to pull when `/` has less than 5 GB free, because the VM's
 disk is shared with production.
 
+After a healthy deploy it also removes older testnet image tags, so they do not
+pile up. Production's images are never listed or removed.
+
 ## Rollback
 
 Same as production: edit `IMAGE_TAG` in `image.env` to an earlier
-`testnet-<sha>` and run `GHCR_USER=... GHCR_TOKEN=... ./deploy.sh`.
+`testnet-<sha>` and run `GHCR_USER=... GHCR_TOKEN=... ./deploy.sh`, which pulls
+it again from GHCR.

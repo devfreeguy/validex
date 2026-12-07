@@ -295,10 +295,8 @@ const steps = {
       await confirm('setUriTx');
       return;
     }
-    const tokenIdHex = Buffer.alloc(8);
-    tokenIdHex.writeBigUInt64LE(BigInt(state.tokenId));
     const built = await tool('build_set_agent_uri', {
-      token_id: tokenIdHex.toString('hex'),
+      token_id: state.tokenId,
       agent_uri: AGENT_URI,
       metadata_hash_hex: hashHex,
       sender: OWNER,
