@@ -169,3 +169,13 @@ The first real payment settled on chain (5 CCD to payTo, fee 6.656779 CCD from t
 ### Deployment
 
 Testnet ran image `testnet-6182cd9bc535e5c3ed969fd21fc238c274f1fda9` for the passing run, with no key read errors. The facilitator has no published port and shares a private network with the testnet API only. Production stayed on `validex-api:0dee0fccad44230b3e0015493544f05f60de121b`, not restarted, and its 402 offers Algorand only. The Algorand offer on testnet is unchanged; no new Algorand payment was made.
+
+### Server key cleanup
+
+On **7 December 2026** the unused `payto.export` and `payer.export` were shredded on the server. Only `sponsor.export` and `anchor.export` remain; the payer key stays on the owner's machine. After restarting both testnet containers they were healthy, with no key read errors.
+
+| Item | Value |
+|---|---|
+| Paid call | `POST /v1/validate/trust`, `stripe.com`: HTTP 201, report `val_zujil1l01njk6hq6ru76ha87`, score 100 |
+| Payment | [f2bbad35...98739b](https://ccdexplorer.io/testnet/transaction/f2bbad358284b21edc46e1dff02464333112a683b18696752b64c4492b98739b): 5 CCD to payTo, sponsor fee 6.703695 CCD, sender fee 0 |
+| Anchor | [a208c16f...c675d6](https://ccdexplorer.io/testnet/transaction/a208c16fdfe2225e77068c7f09276629e47aaa2a954d6b394082ce5862c675d6), `/verify` returned `matches: true`, `finalized` |
