@@ -11,6 +11,8 @@ Where these differ from the text below, these apply.
 5. **Replay:** the package only compares the account nonce, so two copies sent together would both pass. The facilitator holds one settlement per sender and nonce at a time, refuses a transaction hash the node already knows, and never sends a transaction twice.
 6. **Deployment** is the testnet compose project (`deploy/testnet/`), not `deploy/`, which is production. Only the sponsor key is needed on the server to run.
 7. Concordium payments are ignored when `NETWORK=mainnet`. The registered agent card is unchanged, because the chain holds its hash.
+8. **Transaction hash:** `Transaction.getAccountTransactionHash` in web-sdk 12.1.0 does not give the node's hash for a sponsored transaction. Use the hash `sendTransaction` returns. The node's hash covers the whole block item, type byte included.
+9. **Cost:** a settlement cost the sponsor about 6.65 CCD, not 5.
 
 ## Goal
 

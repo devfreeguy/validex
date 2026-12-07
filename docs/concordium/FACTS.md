@@ -11,7 +11,7 @@ Until 2 December 2026 nothing was broadcast and every signature used a random th
 | 1 | Agent Registry REST | **VERIFIED** | none |
 | 2 | Indexer | **VERIFIED** | none |
 | 3 | MCP JSON-RPC | **VERIFIED** | none (output shape differs from REFERENCE.md) |
-| 4 | `@x402/concordium` | **VERIFIED** | none (settlement not exercised, see 4.9) |
+| 4 | `@x402/concordium` | **VERIFIED** | none (settlement exercised in PRD-04, see 4.9) |
 | 5 | `@concordium/web-sdk` | **VERIFIED** (2 December 2026): real send, finalization, read back and key file | none |
 | 6 | Browser wallet | **FAILED** (partly): no real wallet connect or signature | PRD-05 |
 | 7 | Accounts needed | **VERIFIED** (documented only) | none |
@@ -448,6 +448,8 @@ The client built a payload from live chain state (real nonce, expiry 295 s ahead
 ### 4.9 Not exercised
 
 A successful `verify` and any `settle`. They need a funded sender and sponsor. The settlement fee is therefore unmeasured. PRD-04's own acceptance run covers this.
+
+**Update, 7 December 2026:** both were exercised live in PRD-04. A sponsored CCD settlement cost the sponsor about 6.65 CCD. The SDK's `getAccountTransactionHash` does not match the node for sponsored transactions. See `EVIDENCE.md`.
 
 ## 5. `@concordium/web-sdk`: VERIFIED
 

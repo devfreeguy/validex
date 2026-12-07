@@ -124,3 +124,48 @@ Both explorer pages returned HTTP 200; they were not opened in a browser.
 
 The public gRPC node returned HTTP 502 several times while the script waited or prepared. No transaction was sent twice: the account sent exactly two (its next nonce is 3).
 
+
+## PRD-04: x402 payments on Concordium
+
+Run on **7 December 2026** against `https://testnet.validex.space` with `scripts/concordium/pay.mjs`.
+
+### Accounts
+
+| Role | Address | Balance before PRD-04 | After |
+|---|---|---|---|
+| Sponsor (pays settlement fees) | `38bEAr1pVJKgekDtkHiMSfzRSEfY6c7WPdZNSsvWeajPPoETTE` | 20,000 CCD | 19,986.689686 CCD |
+| payTo (revenue) | `3cHh9kain97a1MHQE7PAbxy53okgi8aSsqubgWwNSTkACFYKL9` | 20,000 CCD | 20,010 CCD |
+| Test payer | `4gft8UAY1EC9f1BgGje4ewJ9JozURyCB1zXCDS2xjMr6vJyhK3` | 20,000 CCD | 19,990 CCD |
+
+The balances include the failed first attempt described below.
+
+### Paid call (`POST /v1/validate/trust`, `stripe.com`)
+
+| Item | Value |
+|---|---|
+| Result | HTTP 201, report `val_ske9td83siyeom2teyhw3tc6`, score 100, grade A+ |
+| Price | 5 CCD (0.05 USD at 100 CCD per USD) |
+| Payment | [b86bdb0a...9987a7](https://ccdexplorer.io/testnet/transaction/b86bdb0afa98aab285e8ba2999a4908ddc78619aca2057ee21d996a10d9987a7): finalized transfer of exactly 5 CCD from the payer to payTo |
+| Sponsor fee | 6.653535 CCD, charged to the sponsor in the same transaction (link above). The sender was charged 0 fee |
+| Anchor | [8d91d9dc...bfea7c0](https://ccdexplorer.io/testnet/transaction/8d91d9dc868f687353e51503159187ad161e703122e2b5a9147ed4640bfea7c0), sent by the anchor account `4eVSLCH7iXThVzzLnquGukWM8dizcHkKRAR3NgJN1BgFCwtHLs` |
+| `/verify` | `matches: true`, `status: finalized`, that anchor account as `sender`, report hash `4d469c2b5426544dd5606ca9646b3a3479e8ad4cf679fea820034d855bd36559` |
+
+This is the first report anchored from the server. Both explorer pages returned HTTP 200; they were not opened in a browser.
+
+### Refusals (nothing settled, all three balances unchanged)
+
+| Case | Response |
+|---|---|
+| Signed amount one microCCD short | 402 `amount_mismatch: required 5000000, got 4999999` |
+| Signed to another account | 402 `recipient_mismatch` |
+| The paid transaction sent again | 402 `preflight_nonce_mismatch` |
+
+Two copies arriving together are refused by the facilitator's lock. That is covered by a unit test, not by a live run.
+
+### The failed first attempt
+
+The first real payment settled on chain (5 CCD to payTo, fee 6.656779 CCD from the sponsor) but the call answered 402 `Settlement failed`, so no report was produced for it. The SDK's hash of a sponsored transaction omits the block item type byte, so the facilitator waited for a hash the node did not know. The facilitator now uses the hash the node returns. The second attempt logged no difference between that and the locally computed block item hash. The first transaction's hash was not recovered.
+
+### Deployment
+
+Testnet ran image `testnet-6182cd9bc535e5c3ed969fd21fc238c274f1fda9` for the passing run, with no key read errors. The facilitator has no published port and shares a private network with the testnet API only. Production stayed on `validex-api:0dee0fccad44230b3e0015493544f05f60de121b`, not restarted, and its 402 offers Algorand only. The Algorand offer on testnet is unchanged; no new Algorand payment was made.
