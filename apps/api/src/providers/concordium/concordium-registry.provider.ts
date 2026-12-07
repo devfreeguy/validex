@@ -1,11 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
 import { CacheService } from '@/cache/cache.service';
-import {
-  CONCORDIUM_INDEXER_URL,
-  CONCORDIUM_NETWORK,
-  CONCORDIUM_REGISTRY_URL,
-} from './concordium.constants';
+import { CONCORDIUM_NETWORK } from './concordium.constants';
+import { ConcordiumConfigService } from '@/config/concordium.config';
 
 const REQUEST_TIMEOUT_MS = 8_000;
 const CACHE_TTL_SECONDS = 6 * 60 * 60;
@@ -61,7 +58,10 @@ function isTestnet(body: unknown): body is Record<string, unknown> {
 export class ConcordiumRegistryProvider {
   private readonly logger = new Logger(ConcordiumRegistryProvider.name);
 
-  constructor(private readonly cacheService: CacheService) {}
+  constructor(
+    private readonly cacheService: CacheService,
+    private readonly config: ConcordiumConfigService,
+  ) {}
 
   /**
    * Indexer search. It matches any substring of the agent URI and includes
@@ -69,7 +69,7 @@ export class ConcordiumRegistryProvider {
    */
   async searchAgentsByDomain(domain: string): Promise<RegistryAgent[] | null> {
     return this.withCache('searchAgentsByDomain', domain, async () => {
-      const body = await this.get(`${CONCORDIUM_INDEXER_URL}/agents/search`, {
+      const body = await this.get(`${this.config.indexerUrl}/agents/search`, {
         q: domain,
         limit: SEARCH_LIMIT,
       });
@@ -120,7 +120,7 @@ export class ConcordiumRegistryProvider {
   async checkBadge(badge: string): Promise<BadgeCheck | null> {
     return this.withCache('checkBadge', badge, async () => {
       const body = await this.get(
-        `${CONCORDIUM_REGISTRY_URL}/v1/check-badge/${encodeURIComponent(badge)}`,
+        `${this.config.registryUrl}/v1/check-badge/${encodeURIComponent(badge)}`,
       );
       if (
         !isTestnet(body) ||
@@ -137,7 +137,7 @@ export class ConcordiumRegistryProvider {
   async verifyAgentCard(badge: string): Promise<CardVerification | null> {
     return this.withCache('verifyAgentCard', badge, async () => {
       const body = await this.get(
-        `${CONCORDIUM_REGISTRY_URL}/v1/verify-agent-card/${encodeURIComponent(badge)}`,
+        `${this.config.registryUrl}/v1/verify-agent-card/${encodeURIComponent(badge)}`,
       );
       if (
         !isTestnet(body) ||
@@ -179,7 +179,7 @@ export class ConcordiumRegistryProvider {
     const response = await axios.post<{
       result?: { isError?: boolean; content?: Array<{ text?: string }> };
     }>(
-      `${CONCORDIUM_REGISTRY_URL}/mcp`,
+      `${this.config.registryUrl}/mcp`,
       {
         jsonrpc: '2.0',
         id: 1,

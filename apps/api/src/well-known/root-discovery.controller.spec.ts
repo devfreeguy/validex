@@ -20,7 +20,10 @@ const tiers = Object.keys(TIER_PRICE_ATOMIC) as TierKey[];
 let controller: RootDiscoveryController;
 
 beforeEach(() => {
-  controller = new RootDiscoveryController();
+  controller = new RootDiscoveryController(
+    { network: 'mainnet' } as never,
+    { agentBadgeCheckUrl: null } as never,
+  );
 });
 
 // ──────────────────────────────────────────────────────────────────────────────

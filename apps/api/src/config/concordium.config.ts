@@ -4,6 +4,19 @@ import { ConfigService } from '@nestjs/config';
 export const DEFAULT_CONCORDIUM_GRPC_ENDPOINT =
   'grpc.testnet.concordium.com:20000';
 
+export const DEFAULT_CONCORDIUM_REGISTRY_URL =
+  'https://agent-registry-mcp.concordium.com';
+export const DEFAULT_CONCORDIUM_INDEXER_URL =
+  'https://agent-registry-indexer.concordium.com';
+
+/**
+ * Validex's own testnet agent. Public values, written here by the PRD-01
+ * registration; the card hash must equal the SHA-256 of the served card.
+ */
+export const DEFAULT_VALIDEX_AGENT_BADGE = '';
+export const DEFAULT_VALIDEX_AGENT_CARD_SHA256 =
+  '4df97e4cb609adcb1bb666d048ca5565a435f91128e85e4b73cfe434935afd1b';
+
 /** Anchoring refuses to send to any chain with a different genesis block. */
 const TESTNET_GENESIS_HASH =
   '4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796';
@@ -41,6 +54,42 @@ export class ConcordiumConfigService {
       host: endpoint.slice(0, separator),
       port: Number(endpoint.slice(separator + 1)),
     };
+  }
+
+  get registryUrl(): string {
+    return (
+      this.configService.get<string>('CONCORDIUM_REGISTRY_URL') ||
+      DEFAULT_CONCORDIUM_REGISTRY_URL
+    );
+  }
+
+  get indexerUrl(): string {
+    return (
+      this.configService.get<string>('CONCORDIUM_INDEXER_URL') ||
+      DEFAULT_CONCORDIUM_INDEXER_URL
+    );
+  }
+
+  /** Empty until Validex is registered. */
+  get agentBadge(): string {
+    return (
+      this.configService.get<string>('VALIDEX_AGENT_BADGE') ||
+      DEFAULT_VALIDEX_AGENT_BADGE
+    );
+  }
+
+  get agentCardSha256(): string {
+    return (
+      this.configService.get<string>('VALIDEX_AGENT_CARD_SHA256') ||
+      DEFAULT_VALIDEX_AGENT_CARD_SHA256
+    );
+  }
+
+  /** Public, human-checkable verdict on Validex's badge, or null. */
+  get agentBadgeCheckUrl(): string | null {
+    return this.agentBadge
+      ? `${this.registryUrl}/v1/check-badge/${encodeURIComponent(this.agentBadge)}?network=testnet`
+      : null;
   }
 
   explorerTxUrl(txHash: string): string {

@@ -1,5 +1,7 @@
-import { Controller, Get, Req } from '@nestjs/common';
-import type { FastifyRequest } from 'fastify';
+import { Controller, Get, Req, Res } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { ConcordiumConfigService } from '@/config/concordium.config';
+import { loadAgentCard } from './agent-card';
 import { AlgorandConfigService } from '@/config/algorand.config';
 import {
   TIER_BAZAAR_META,
@@ -28,9 +30,14 @@ import { originOf } from './origin.util';
  * these specs expects the literal /.well-known/<file> path on the domain
  * root, not under an API-versioned subpath.
  */
+const AGENT_CARD_BYTES = loadAgentCard();
+
 @Controller('.well-known')
 export class WellKnownController {
-  constructor(private readonly algorandConfig: AlgorandConfigService) {}
+  constructor(
+    private readonly algorandConfig: AlgorandConfigService,
+    private readonly concordiumConfig: ConcordiumConfigService,
+  ) {}
 
   @Get('x402')
   getX402Manifest(@Req() request: FastifyRequest) {
@@ -57,9 +64,24 @@ export class WellKnownController {
   }
 
   // A2A agent card - https://a2aproject.github.io/A2A/latest/specification/#55-agentcard
+  /**
+   * On testnet this is the card registered on Concordium: the file's exact
+   * bytes, never re-serialised, because the chain holds their SHA-256. On
+   * mainnet the generated card is served as before.
+   */
   @Get('agent-card.json')
-  getAgentCard(@Req() request: FastifyRequest) {
-    const origin = originOf(request);
+  getAgentCard(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Buffer | ReturnType<WellKnownController['buildAgentCard']> {
+    if (this.algorandConfig.network === 'testnet') {
+      void reply.header('content-type', 'application/json');
+      return AGENT_CARD_BYTES;
+    }
+    return this.buildAgentCard(originOf(request));
+  }
+
+  buildAgentCard(origin: string) {
     const tiers = Object.keys(TIER_PRICE_ATOMIC) as TierKey[];
 
     return {
@@ -150,7 +172,22 @@ export class WellKnownController {
         network: 'algorand',
         asset: 'USDC',
       },
+      ...this.verifiedByConcordium(),
     };
+  }
+
+  /** Absent on mainnet and before registration: the badge is a testnet one. */
+  private verifiedByConcordium() {
+    const badgeCheckUrl = this.concordiumConfig.agentBadgeCheckUrl;
+    return this.algorandConfig.network === 'testnet' && badgeCheckUrl
+      ? {
+          verifiedByConcordium: {
+            network: 'testnet',
+            badge: this.concordiumConfig.agentBadge,
+            badgeCheckUrl,
+          },
+        }
+      : {};
   }
 
   // Legacy ChatGPT-plugin manifest shape - still widely used as a generic

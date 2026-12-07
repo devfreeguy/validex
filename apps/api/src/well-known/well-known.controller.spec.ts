@@ -1,5 +1,6 @@
 import { WellKnownController } from './well-known.controller';
 import { AlgorandConfigService } from '@/config/algorand.config';
+import { ConcordiumConfigService } from '@/config/concordium.config';
 import {
   SERVICE_DESCRIPTION,
   SERVICE_NAME,
@@ -29,7 +30,10 @@ describe('WellKnownController', () => {
   let controller: WellKnownController;
 
   beforeEach(() => {
-    controller = new WellKnownController(mockAlgorandConfig);
+    controller = new WellKnownController(mockAlgorandConfig, {
+      agentBadge: '',
+      agentBadgeCheckUrl: null,
+    } as unknown as ConcordiumConfigService);
   });
 
   describe('getX402Manifest', () => {
@@ -64,7 +68,7 @@ describe('WellKnownController', () => {
 
   describe('getAgentCard', () => {
     it('should include x402-global-challenge tag in skills', () => {
-      const card = controller.getAgentCard(mockFastifyRequest);
+      const card = controller.buildAgentCard('https://api.validex.online');
       expect(card.skills).toHaveLength(8);
       card.skills.forEach((skill) => {
         expect(skill.tags).toContain('x402-global-challenge');
@@ -72,7 +76,7 @@ describe('WellKnownController', () => {
     });
 
     it('should include an x402 authentication block', () => {
-      const card = controller.getAgentCard(mockFastifyRequest);
+      const card = controller.buildAgentCard('https://api.validex.online');
       expect(card.authentication).toBeDefined();
       expect(card.authentication.protocol).toBe('x402');
       expect(card.authentication.version).toBe(2);
@@ -83,7 +87,7 @@ describe('WellKnownController', () => {
     });
 
     it('should include an inputSchema on every skill', () => {
-      const card = controller.getAgentCard(mockFastifyRequest);
+      const card = controller.buildAgentCard('https://api.validex.online');
       card.skills.forEach((skill) => {
         expect(skill.inputSchema).toBeDefined();
         expect(skill.inputSchema.type).toBe('object');
@@ -92,7 +96,7 @@ describe('WellKnownController', () => {
     });
 
     it('should require "targets" for the compare skill and "target" for all others', () => {
-      const card = controller.getAgentCard(mockFastifyRequest);
+      const card = controller.buildAgentCard('https://api.validex.online');
       const compareSkill = card.skills.find((s) => s.id === 'validate-compare');
       expect(compareSkill).toBeDefined();
       expect(compareSkill!.inputSchema.required).toContain('targets');
@@ -106,7 +110,7 @@ describe('WellKnownController', () => {
     });
 
     it('should include refresh field in all skill inputSchemas', () => {
-      const card = controller.getAgentCard(mockFastifyRequest);
+      const card = controller.buildAgentCard('https://api.validex.online');
       card.skills.forEach((skill) => {
         expect(skill.inputSchema.properties['refresh']).toBeDefined();
         expect(skill.inputSchema.properties['refresh'].type).toBe('boolean');

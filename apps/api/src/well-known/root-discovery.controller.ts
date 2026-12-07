@@ -1,5 +1,7 @@
 import { Controller, Get, Header, Req } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
+import { AlgorandConfigService } from '@/config/algorand.config';
+import { ConcordiumConfigService } from '@/config/concordium.config';
 import { TIER_PRICE_ATOMIC, TierKey } from '@/x402/x402.constants';
 import {
   SERVICE_DESCRIPTION,
@@ -66,6 +68,18 @@ const TIER_CATEGORIES: Record<TierKey, string> = {
  */
 @Controller()
 export class RootDiscoveryController {
+  constructor(
+    private readonly algorandConfig: AlgorandConfigService,
+    private readonly concordiumConfig: ConcordiumConfigService,
+  ) {}
+
+  /** Null on mainnet and before registration: the badge is a testnet one. */
+  private badgeCheckUrl(): string | null {
+    return this.algorandConfig.network === 'testnet'
+      ? this.concordiumConfig.agentBadgeCheckUrl
+      : null;
+  }
+
   @Get()
   @Header('Content-Type', 'text/html; charset=utf-8')
   getRootPage(@Req() request: FastifyRequest): string {
@@ -84,6 +98,11 @@ export class RootDiscoveryController {
 </tr>`,
       )
       .join('\n');
+
+    const badgeUrl = this.badgeCheckUrl();
+    const footer = badgeUrl
+      ? `<footer><a href="${badgeUrl.replace(/&/g, '&amp;')}">Verified by Concordium</a> (testnet)</footer>\n`
+      : '';
 
     return `<!doctype html>
 <html lang="en">
@@ -197,7 +216,7 @@ PAYMENT-SIGNATURE: &lt;x402-signature&gt;
   <li><a href="/agents.md">/agents.md</a> - Agent operating instructions (Markdown)</li>
   <li><a href="/v1/health">/v1/health</a> - API health status</li>
 </ul>
-</body>
+${footer}</body>
 </html>`;
   }
 
@@ -373,6 +392,14 @@ PAYMENT-SIGNATURE: &lt;x402-signature&gt;
       `- ${origin}/.well-known/mcp.json - MCP tool manifest`,
       `- ${origin}/openapi.json - OpenAPI 3.0 specification`,
       `- ${origin}/agents.md - agent operating instructions`,
+      ...(this.badgeCheckUrl()
+        ? [
+            '',
+            '## Verified by Concordium',
+            '',
+            `Validex is a registered agent in the Concordium Agent Registry (testnet). Check the badge: ${this.badgeCheckUrl()}`,
+          ]
+        : []),
     ].join('\n');
   }
 

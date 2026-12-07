@@ -1,3 +1,4 @@
+import { ConcordiumConfigService } from '@/config/concordium.config';
 import axios from 'axios';
 import { CacheService } from '@/cache/cache.service';
 import { ConcordiumRegistryProvider } from './concordium-registry.provider';
@@ -5,6 +6,11 @@ import { ConcordiumRegistryProvider } from './concordium-registry.provider';
 jest.mock('axios');
 
 const BADGE = 'JyP9XhWi7SMJS7WQfCw7V';
+
+// No environment overrides: the built-in testnet endpoints.
+const config = new ConcordiumConfigService({
+  get: () => undefined,
+} as never);
 
 describe('ConcordiumRegistryProvider', () => {
   const get = axios.get as jest.Mock;
@@ -45,10 +51,13 @@ describe('ConcordiumRegistryProvider', () => {
     set = jest.fn(async (key: string, value: unknown) => {
       store.set(key, value);
     });
-    provider = new ConcordiumRegistryProvider({
-      get: async (key: string) => store.get(key),
-      set,
-    } as unknown as CacheService);
+    provider = new ConcordiumRegistryProvider(
+      {
+        get: async (key: string) => store.get(key),
+        set,
+      } as unknown as CacheService,
+      config,
+    );
   });
 
   describe('testnet only', () => {
@@ -177,11 +186,14 @@ describe('ConcordiumRegistryProvider', () => {
   });
 
   it('never throws when the cache is down', async () => {
-    const broken = new ConcordiumRegistryProvider({
-      get: async () => {
-        throw new Error('redis down');
-      },
-    } as unknown as CacheService);
+    const broken = new ConcordiumRegistryProvider(
+      {
+        get: async () => {
+          throw new Error('redis down');
+        },
+      } as unknown as CacheService,
+      config,
+    );
 
     await expect(broken.checkBadge(BADGE)).resolves.toBeNull();
   });

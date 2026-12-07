@@ -1,5 +1,11 @@
 import * as Joi from 'joi';
-import { DEFAULT_CONCORDIUM_GRPC_ENDPOINT } from './concordium.config';
+import {
+  DEFAULT_CONCORDIUM_GRPC_ENDPOINT,
+  DEFAULT_CONCORDIUM_INDEXER_URL,
+  DEFAULT_CONCORDIUM_REGISTRY_URL,
+  DEFAULT_VALIDEX_AGENT_BADGE,
+  DEFAULT_VALIDEX_AGENT_CARD_SHA256,
+} from './concordium.config';
 
 export const envValidationSchema = Joi.object({
   // App
@@ -75,4 +81,23 @@ export const envValidationSchema = Joi.object({
     .pattern(/^[^\s/:]+:\d{1,5}$/)
     .empty('')
     .default(DEFAULT_CONCORDIUM_GRPC_ENDPOINT),
+
+  // Concordium Agent Registry (testnet only)
+  CONCORDIUM_REGISTRY_URL: Joi.string()
+    .uri()
+    .empty('')
+    .default(DEFAULT_CONCORDIUM_REGISTRY_URL),
+  CONCORDIUM_INDEXER_URL: Joi.string()
+    .uri()
+    .empty('')
+    .default(DEFAULT_CONCORDIUM_INDEXER_URL),
+  VALIDEX_AGENT_BADGE: Joi.string()
+    .empty('')
+    .default(DEFAULT_VALIDEX_AGENT_BADGE)
+    .allow(''),
+  VALIDEX_AGENT_CARD_SHA256: Joi.string()
+    .hex()
+    .length(64)
+    .empty('')
+    .default(DEFAULT_VALIDEX_AGENT_CARD_SHA256),
 });

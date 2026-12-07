@@ -1,14 +1,14 @@
-/**
- * Concordium testnet only. PRD-01 moves these endpoints into
- * ConcordiumConfigService; until then this is the one place they are defined.
- */
+import {
+  DEFAULT_CONCORDIUM_INDEXER_URL,
+  DEFAULT_CONCORDIUM_REGISTRY_URL,
+} from '@/config/concordium.config';
+
+/** Concordium testnet only. Endpoint overrides live in ConcordiumConfigService. */
 export const CONCORDIUM_NETWORK = 'testnet';
 
-export const CONCORDIUM_REGISTRY_URL =
-  'https://agent-registry-mcp.concordium.com';
+export const CONCORDIUM_REGISTRY_URL = DEFAULT_CONCORDIUM_REGISTRY_URL;
 
-export const CONCORDIUM_INDEXER_URL =
-  'https://agent-registry-indexer.concordium.com';
+export const CONCORDIUM_INDEXER_URL = DEFAULT_CONCORDIUM_INDEXER_URL;
 
 /** Public, human-checkable verdict for one badge. */
 export function badgeCheckUrl(badge: string): string {
