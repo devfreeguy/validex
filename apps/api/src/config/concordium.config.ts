@@ -13,9 +13,9 @@ export const DEFAULT_CONCORDIUM_INDEXER_URL =
  * Validex's own testnet agent. Public values, written here by the PRD-01
  * registration; the card hash must equal the SHA-256 of the served card.
  */
-export const DEFAULT_VALIDEX_AGENT_BADGE = '';
+export const DEFAULT_VALIDEX_AGENT_BADGE = 'JyP9WqB42dAnexAd7SZxc';
 export const DEFAULT_VALIDEX_AGENT_CARD_SHA256 =
-  '4df97e4cb609adcb1bb666d048ca5565a435f91128e85e4b73cfe434935afd1b';
+  'b75f75e73ba96084e03420a8ecec9b181763f1dfd989a23302a78f595e89529c';
 
 /** Anchoring refuses to send to any chain with a different genesis block. */
 const TESTNET_GENESIS_HASH =

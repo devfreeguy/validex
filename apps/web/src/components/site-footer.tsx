@@ -2,7 +2,8 @@ import Image from 'next/image';
 
 // Validex's Concordium agent badge. A testnet badge, so it is shown only on a
 // testnet build.
-const AGENT_BADGE = process.env.NEXT_PUBLIC_VALIDEX_AGENT_BADGE || '';
+const AGENT_BADGE =
+  process.env.NEXT_PUBLIC_VALIDEX_AGENT_BADGE || 'JyP9WqB42dAnexAd7SZxc';
 const BADGE_CHECK_URL =
   process.env.NEXT_PUBLIC_NETWORK === 'testnet' && AGENT_BADGE
     ? `https://agent-registry-mcp.concordium.com/v1/check-badge/${AGENT_BADGE}?network=testnet`

@@ -111,8 +111,12 @@ async function loadChain() {
   return { sdk, client };
 }
 
-/** Signs and sends one contract update built by the registry. */
-async function sendUpdate(built) {
+/**
+ * Signs and sends one contract update built by the registry. The hash is saved
+ * under `txKey` as soon as the node accepts it, so a dropped connection never
+ * leads to a second send: running the step again picks up that transaction.
+ */
+async function sendUpdate(built, txKey) {
   const keyPath = process.env.VALIDEX_OWNER_KEY_PATH;
   if (!keyPath) throw new Error('Set VALIDEX_OWNER_KEY_PATH');
   const { sdk, client } = await loadChain();
@@ -150,17 +154,28 @@ async function sendUpdate(built) {
   );
   const hash = await client.sendTransaction(signed);
   const txHash = sdk.TransactionHash.toHexString(hash);
+  saveState({ [txKey]: txHash });
   console.log(`sent ${txHash}`);
-  const outcome = await client.waitForTransactionFinalization(hash, 90_000);
-  const summary = outcome.summary;
+  return confirm(txKey);
+}
+
+/** Waits for a saved transaction and records its fee. */
+async function confirm(txKey) {
+  const txHash = state[txKey];
+  const { sdk, client } = await loadChain();
+  const { summary } = await client.waitForTransactionFinalization(
+    sdk.TransactionHash.fromHexString(txHash),
+    90_000,
+  );
   if (summary.transactionType !== 'update') {
     const reason = JSON.stringify(summary.rejectReason, (_, v) =>
       typeof v === 'bigint' ? String(v) : v,
     );
+    saveState({ [txKey]: undefined });
     throw new Error(`Transaction ${txHash} was rejected: ${reason}`);
   }
   console.log(`finalized, fee ${Number(summary.cost) / 1e6} CCD: ${EXPLORER(txHash)}`);
-  return { txHash, feeMicroCcd: String(summary.cost), summary };
+  saveState({ [txKey.replace(/Tx$/, 'FeeMicroCcd')]: String(summary.cost) });
 }
 
 async function check() {
@@ -230,8 +245,10 @@ const steps = {
         agent_uri: AGENT_URI,
         metadata_hash_hex: hashHex,
       });
-      const { txHash, feeMicroCcd } = await sendUpdate(built);
-      saveState({ registerTx: txHash, registerFeeMicroCcd: feeMicroCcd, registeredCardSha256: hashHex });
+      saveState({ registeredCardSha256: hashHex });
+      await sendUpdate(built, 'registerTx');
+    } else {
+      await confirm('registerTx');
     }
     const tokenId = await findTokenId(state.registeredCardSha256);
     const info = await tool('contract_info', {});
@@ -273,9 +290,9 @@ const steps = {
   async 'set-uri'() {
     if (!state.badge) throw new Error('Run register first');
     const hashHex = await liveCardHash();
-    const agent = await tool('agent_of', { token_id: state.tokenId });
-    if (JSON.stringify(agent).includes(hashHex)) {
-      console.log('The on-chain hash already matches the live card');
+    // Already sent for this card: wait for that transaction, do not resend.
+    if (state.setUriTx && state.cardSha256 === hashHex) {
+      await confirm('setUriTx');
       return;
     }
     const tokenIdHex = Buffer.alloc(8);
@@ -286,8 +303,8 @@ const steps = {
       metadata_hash_hex: hashHex,
       sender: OWNER,
     });
-    const { txHash, feeMicroCcd } = await sendUpdate(built);
-    saveState({ setUriTx: txHash, setUriFeeMicroCcd: feeMicroCcd, cardSha256: hashHex });
+    saveState({ cardSha256: hashHex });
+    await sendUpdate(built, 'setUriTx');
   },
 
   async verify() {
