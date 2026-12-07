@@ -27,6 +27,7 @@ import type { AnalysisReport, Recommendation } from '@/lib/report-types';
 
 import { ExportButton } from '@/components/export-button';
 import { exportReport } from '@/lib/export-report';
+import { ConcordiumBadge } from '@/components/concordium-badge';
 
 type ScoreVariant = 'success' | 'warning' | 'destructive' | 'muted';
 
@@ -72,7 +73,7 @@ const RECOMMENDATION_CONFIG: Record<
 };
 
 export function ReportView({ report }: { report: AnalysisReport }) {
-  const concordiumVerified = report.validators.some(
+  const concordiumAgent = report.validators.find(
     (v) => v.validatorId === 'concordium_agent' && v.score === 10,
   );
   const categories = Object.entries(report.categories).filter(
@@ -92,6 +93,12 @@ export function ReportView({ report }: { report: AnalysisReport }) {
               <div className="mt-1 text-xl font-semibold tracking-tight">
                 {report.company.companyName ?? report.company.domain}
               </div>
+              {concordiumAgent ? (
+                <ConcordiumBadge
+                  href={concordiumAgent.source?.url}
+                  className="mt-3"
+                />
+              ) : null}
               {report.meta.cached ? (
                 <Badge variant="muted" className="mt-2">
                   Cached result
@@ -294,11 +301,6 @@ export function ReportView({ report }: { report: AnalysisReport }) {
                     {cat.validatorsEvaluated - cat.validatorsUnavailable}/
                     {cat.validatorsEvaluated} checks · weight {cat.weight}
                   </div>
-                  {name === 'trust' && concordiumVerified ? (
-                    <Badge variant="success" className="mt-2">
-                      Verified by Concordium
-                    </Badge>
-                  ) : null}
                 </CardContent>
               </Card>
             ))}

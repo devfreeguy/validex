@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useWallet } from '@txnlab/use-wallet-react';
-import { BadgeCheck } from 'lucide-react';
+import { ConcordiumBadge } from '@/components/concordium-badge';
 import { createPaidApiClient } from '@/lib/x402-client';
 import { network } from '@/lib/wallet-manager';
 import type { AnalysisReport, ApiEnvelope } from '@/lib/report-types';
@@ -56,10 +56,10 @@ export function DoneStep({ progress, busy, run }: StepProps) {
 
   return (
     <StepCard title="Your agent is verified">
-      <p className="flex items-center gap-2 font-medium">
-        <BadgeCheck className="h-5 w-5 text-success" />
-        Verified by Concordium (testnet): agent number {progress.tokenId}, badge{' '}
-        <span className="font-mono">{progress.badge}</span>
+      <ConcordiumBadge href={progress.badgeCheckUrl} className="w-56" />
+      <p className="font-medium">
+        Concordium testnet agent number {progress.tokenId}, badge{' '}
+        <span className="break-all font-mono">{progress.badge}</span>
       </p>
       <p>
         Public badge check:{' '}

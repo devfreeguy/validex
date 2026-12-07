@@ -16,10 +16,13 @@ import {
 import { WalletConnect } from '@/components/wallet-connect';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { cn } from '@/lib/utils';
+import { isTestnet } from '@/lib/network';
 
 const NAV_LINKS = [
   { href: '/app', label: 'Validate', icon: Zap },
-  { href: '/verify', label: 'Get verified', icon: BadgeCheck },
+  ...(isTestnet
+    ? [{ href: '/verify', label: 'Get verified', icon: BadgeCheck }]
+    : []),
   { href: '/docs', label: 'Docs', icon: BookOpen },
 ];
 const GITHUB_URL = 'https://github.com/devfreeguy/validex';
