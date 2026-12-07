@@ -1,5 +1,6 @@
 import * as Joi from 'joi';
 import {
+  DEFAULT_CONCORDIUM_CCD_PER_USD,
   DEFAULT_CONCORDIUM_GRPC_ENDPOINT,
   DEFAULT_CONCORDIUM_INDEXER_URL,
   DEFAULT_CONCORDIUM_REGISTRY_URL,
@@ -81,6 +82,27 @@ export const envValidationSchema = Joi.object({
     .pattern(/^[^\s/:]+:\d{1,5}$/)
     .empty('')
     .default(DEFAULT_CONCORDIUM_GRPC_ENDPOINT),
+
+  // Concordium x402 payments (testnet only; ignored on mainnet)
+  CONCORDIUM_PAYMENTS_ENABLED: Joi.boolean().default(false),
+  CONCORDIUM_PAYTO_ADDRESS: Joi.string().when('CONCORDIUM_PAYMENTS_ENABLED', {
+    is: true,
+    then: Joi.string()
+      .pattern(/^[1-9A-HJ-NP-Za-km-z]{45,55}$/)
+      .required(),
+    otherwise: Joi.optional().allow(''),
+  }),
+  CONCORDIUM_FACILITATOR_URL: Joi.string().when('CONCORDIUM_PAYMENTS_ENABLED', {
+    is: true,
+    then: Joi.string()
+      .uri({ scheme: ['http', 'https'] })
+      .required(),
+    otherwise: Joi.optional().allow(''),
+  }),
+  CONCORDIUM_CCD_PER_USD: Joi.string()
+    .pattern(/^(?=.*[1-9])\d+(\.\d{1,6})?$/)
+    .empty('')
+    .default(DEFAULT_CONCORDIUM_CCD_PER_USD),
 
   // Concordium Agent Registry (testnet only)
   CONCORDIUM_REGISTRY_URL: Joi.string()

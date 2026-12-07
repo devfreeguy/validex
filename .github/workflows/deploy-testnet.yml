@@ -36,7 +36,7 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --filter api... --frozen-lockfile
+        run: pnpm install --filter api... --filter facilitator... --frozen-lockfile
 
       - name: Lint
         run: pnpm --filter api lint
@@ -46,6 +46,11 @@ jobs:
 
       - name: Test
         run: pnpm --filter api test
+
+      - name: Build and test the facilitator
+        run: |
+          pnpm --filter facilitator build
+          pnpm --filter facilitator test
 
   build-and-push:
     name: Build & push images
@@ -104,6 +109,18 @@ jobs:
           tags: ghcr.io/${{ env.IMAGE_OWNER }}/${{ env.REPO_NAME }}-migrator:${{ steps.tag.outputs.value }},ghcr.io/${{ env.IMAGE_OWNER }}/${{ env.REPO_NAME }}-migrator:testnet
           cache-from: type=gha,scope=testnet
           cache-to: type=gha,mode=max,scope=testnet
+
+      - name: Build & push facilitator image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/facilitator/Dockerfile
+          target: production
+          platforms: linux/arm64
+          push: true
+          tags: ghcr.io/${{ env.IMAGE_OWNER }}/${{ env.REPO_NAME }}-facilitator:${{ steps.tag.outputs.value }},ghcr.io/${{ env.IMAGE_OWNER }}/${{ env.REPO_NAME }}-facilitator:testnet
+          cache-from: type=gha,scope=testnet-facilitator
+          cache-to: type=gha,mode=max,scope=testnet-facilitator
 
   deploy:
     name: Deploy to OCI VM

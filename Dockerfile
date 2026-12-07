@@ -22,6 +22,8 @@ WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json ./apps/api/package.json
 COPY apps/web/package.json ./apps/web/package.json
+# Part of the workspace graph only; the facilitator has its own Dockerfile.
+COPY apps/facilitator/package.json ./apps/facilitator/package.json
 COPY packages/shared/package.json ./packages/shared/package.json
 
 RUN pnpm install --frozen-lockfile

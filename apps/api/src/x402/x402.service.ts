@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { HTTPFacilitatorClient, x402ResourceServer } from '@x402/core/server';
 import {
   decodePaymentSignatureHeader,
@@ -7,6 +7,7 @@ import {
 } from '@x402/core/http';
 import type {
   Network,
+  PaymentPayload,
   PaymentRequired,
   PaymentRequirements,
 } from '@x402/core/types';
@@ -23,6 +24,7 @@ import {
   TierKey,
   X402_CHALLENGE_TAG,
 } from './x402.constants';
+import { ConcordiumPaymentsService } from './concordium-payments.service';
 
 const BAZAAR_SERVICE_NAME = 'Validex';
 
@@ -75,7 +77,10 @@ export class X402Service implements OnModuleInit {
   private readonly logger = new Logger(X402Service.name);
   private server!: x402ResourceServer;
 
-  constructor(private readonly algorandConfig: AlgorandConfigService) {}
+  constructor(
+    private readonly algorandConfig: AlgorandConfigService,
+    @Optional() private readonly concordium?: ConcordiumPaymentsService,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     const facilitatorClient = new HTTPFacilitatorClient({
@@ -112,6 +117,40 @@ export class X402Service implements OnModuleInit {
       },
     });
     return requirements;
+  }
+
+  /**
+   * The requirements a received payment must satisfy. A payment that names
+   * Concordium must match the Concordium offer for this route exactly (null
+   * otherwise). Everything else is checked against Algorand, as before.
+   */
+  async selectRequirements(
+    tier: TierKey,
+    paymentHeader: string,
+    algorand: PaymentRequirements,
+  ): Promise<PaymentRequirements | null> {
+    let payload: PaymentPayload;
+    try {
+      payload = decodePaymentSignatureHeader(paymentHeader);
+    } catch {
+      return algorand;
+    }
+    if (!this.concordium?.handles(payload?.accepted?.network)) return algorand;
+
+    const requirements = await this.concordium.buildRequirements(tier);
+    if (!requirements) return null;
+    const server = await this.concordium.getServer();
+    return (
+      server.findMatchingRequirements([requirements], payload) ?? null
+    );
+  }
+
+  private serverFor(
+    requirements: PaymentRequirements,
+  ): x402ResourceServer | Promise<x402ResourceServer> {
+    return this.concordium?.handles(requirements.network)
+      ? this.concordium.getServer()
+      : this.server;
   }
 
   /**
@@ -258,8 +297,17 @@ export class X402Service implements OnModuleInit {
       },
     };
 
+    const concordium = await this.concordium?.buildRequirements(tier);
+    if (concordium) {
+      extensions['x402-merchant'].info.categories = [
+        ...X402_MERCHANT_INFO.categories,
+        'concordium',
+      ];
+    }
+
     return this.server.createPaymentRequiredResponse(
-      [resolvedRequirements],
+      // Algorand stays first for clients that take the first offer.
+      concordium ? [resolvedRequirements, concordium] : [resolvedRequirements],
       {
         url: resourceUrl,
         serviceName: meta.serviceName,
@@ -289,7 +337,8 @@ export class X402Service implements OnModuleInit {
   ): Promise<VerifyPaymentResult> {
     try {
       const payload = decodePaymentSignatureHeader(paymentHeader);
-      const result = await this.server.verifyPayment(payload, requirements);
+      const server = await this.serverFor(requirements);
+      const result = await server.verifyPayment(payload, requirements);
       return { valid: result.isValid, reason: result.invalidReason };
     } catch (err) {
       this.logger.debug(`Payment verification failed: ${String(err)}`);
@@ -306,7 +355,8 @@ export class X402Service implements OnModuleInit {
   ): Promise<SettlePaymentResult> {
     try {
       const payload = decodePaymentSignatureHeader(paymentHeader);
-      const result = await this.server.settlePayment(payload, requirements);
+      const server = await this.serverFor(requirements);
+      const result = await server.settlePayment(payload, requirements);
       return {
         success: result.success,
         txId: result.transaction,

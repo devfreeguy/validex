@@ -35,6 +35,18 @@ disk is shared with production.
 After a healthy deploy it also removes older testnet image tags, so they do not
 pile up. Production's images are never listed or removed.
 
+## Concordium payments
+
+`validex-testnet-facilitator` (from `apps/facilitator`) listens on port 3009 on a
+network of its own that only the testnet API also joins. No port is published.
+
+It needs `secrets/sponsor.export`, the sponsor account's key file, owned by
+`deploy` (uid 1002) with mode 600 and mounted read only. The payTo account only
+receives, so the server needs its address (in `compose.yml`) and not its key.
+
+A rollback to an image from before the facilitator existed also needs the
+previous `compose.yml`.
+
 ## Rollback
 
 Same as production: edit `IMAGE_TAG` in `image.env` to an earlier

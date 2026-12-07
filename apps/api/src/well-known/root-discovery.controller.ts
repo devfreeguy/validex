@@ -392,6 +392,14 @@ ${footer}</body>
       `- ${origin}/.well-known/mcp.json - MCP tool manifest`,
       `- ${origin}/openapi.json - OpenAPI 3.0 specification`,
       `- ${origin}/agents.md - agent operating instructions`,
+      ...(this.concordiumConfig.paymentsEnabled
+        ? [
+            '',
+            '## Paying with Concordium (testnet)',
+            '',
+            'The 402 response also offers Concordium testnet CCD (x402 exact scheme, fees sponsored). The Algorand offer is listed first; amounts for both are in /.well-known/x402.',
+          ]
+        : []),
       ...(this.badgeCheckUrl()
         ? [
             '',

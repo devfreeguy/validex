@@ -14,6 +14,10 @@ apps/web/.next/
 # Prisma generated client – regenerated inside the image
 **/src/generated/
 
+# Concordium account key files - NEVER bake keys into an image
+**/*.export
+**/secrets/
+
 # Environment – NEVER bake secrets into the image
 .env
 .env.*

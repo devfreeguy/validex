@@ -2,6 +2,10 @@
 node_modules/
 .pnpm-store/
 
+# Concordium account key files: never in the repository
+*.export
+secrets/
+
 # Env
 .env
 .env.local

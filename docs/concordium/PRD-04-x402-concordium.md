@@ -1,5 +1,17 @@
 # PRD-04: x402 on Concordium
 
+## Amendments (7 December 2026, built and checked against `@x402/concordium` 2.24.0)
+
+Where these differ from the text below, these apply.
+
+1. **Pricing** is the USD price of each tier converted at a configured rate (`CONCORDIUM_CCD_PER_USD`, default 100), not a second fixed table. Amount in microCCD = price in atomic USDC x rate, rounded up. At the default: security 5, trust 5, web 6, engineering 8, ai 15, compare 15, quick 20, full 35 CCD.
+2. **The API uses its own `x402ResourceServer` for Concordium**, so the Algorand server is untouched and an unreachable Concordium facilitator only removes the Concordium offer.
+3. **`ConcordiumSdkLoader` is not needed for payments.** The API imports only `@x402/concordium/exact/server`, whose CommonJS build does not load the SDK. The facilitator is an ES module.
+4. **Facilitator guards** are network, asset, payTo and expiry. The facilitator cannot know a resource's price; the API builds the requirements, rejects a payment that does not match them exactly, and the scheme checks the signed amount against them.
+5. **Replay:** the package only compares the account nonce, so two copies sent together would both pass. The facilitator holds one settlement per sender and nonce at a time, refuses a transaction hash the node already knows, and never sends a transaction twice.
+6. **Deployment** is the testnet compose project (`deploy/testnet/`), not `deploy/`, which is production. Only the sponsor key is needed on the server to run.
+7. Concordium payments are ignored when `NETWORK=mainnet`. The registered agent card is unchanged, because the chain holds its hash.
+
 ## Goal
 
 Every paid endpoint accepts payment on either Algorand (unchanged) or Concordium testnet, using x402's exact scheme and the official `@x402/concordium` package. Fees are sponsored, so payers never need extra CCD for gas.

@@ -16,7 +16,7 @@ UNIT=/etc/systemd/system/validex-testnet.service
 #    other apps. The key file stays mode 600.
 chown -R deploy:deploy "$APP_DIR"
 chmod 700 "$APP_DIR/secrets"
-chmod 600 "$APP_DIR/.env" "$APP_DIR/secrets/anchor.export"
+chmod 600 "$APP_DIR/.env" "$APP_DIR"/secrets/*.export
 
 # 2. The shared Redis password goes into the env file, read from the infra
 #    environment file. It is not printed.

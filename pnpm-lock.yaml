@@ -56,6 +56,9 @@ importers:
       '@x402/avm':
         specifier: ^2.24.0
         version: 2.24.0
+      '@x402/concordium':
+        specifier: ~2.24.0
+        version: 2.24.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
       '@x402/core':
         specifier: ^2.24.0
         version: 2.24.0
@@ -168,6 +171,25 @@ importers:
       tsconfig-paths:
         specifier: ^4.2.0
         version: 4.2.0
+      typescript:
+        specifier: ^5.6.3
+        version: 5.9.3
+
+  apps/facilitator:
+    dependencies:
+      '@concordium/web-sdk':
+        specifier: ^12.1.0
+        version: 12.1.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
+      '@x402/concordium':
+        specifier: ~2.24.0
+        version: 2.24.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
+      '@x402/core':
+        specifier: ~2.24.0
+        version: 2.24.0
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.2
+        version: 22.20.1
       typescript:
         specifier: ^5.6.3
         version: 5.9.3
@@ -2411,6 +2433,9 @@ packages:
     resolution: {integrity: sha512-8iZ9lDwHcPr6DtJ3LYle9PHOpWnidIgxRmeHuKV8pxgnf4pXhNK3ax+LL8geJUJYwccjtYiSG4a+pTZS5Xx+PA==}
     peerDependencies:
       axios: ^1.7.9
+
+  '@x402/concordium@2.24.0':
+    resolution: {integrity: sha512-GCyR5nu//dL170pdDUL5wn5WXCuSPknF0rmwC6iX/AA3pZVGFbyzr+2nDPoWbJgkHgevRg7HhAKb0LCrDeKefw==}
 
   '@x402/core@2.24.0':
     resolution: {integrity: sha512-zKFbG+RgUhBXT9RcBQZGPW1cZXL9xpiTv68XSSuO1SMoobudmVvxYgP/bhoxJuAoqJjjEceeAhT4/EcA/wolrQ==}
@@ -4674,6 +4699,7 @@ packages:
 
   node-abort-controller@3.1.1:
     resolution: {integrity: sha512-AGK2yQKIjRuqnc6VkX2Xj5d+QW8xZ87pa1UK6yA6ouUyuxfHuMP6umE5QK7UmTeOAymo+Zx1Fxiuw9rVx8taHQ==}
+    deprecated: This package is no longer needed on supported Node.js versions. Node.js 16+ includes AbortController and AbortSignal as built-in globals. All Node.js versions requiring this polyfill are end-of-life. Use the built-in globals instead.
 
   node-emoji@1.11.0:
     resolution: {integrity: sha512-wo2DpQkQp7Sjm2A0cq+sN7EHKO6Sl0ctXeBdFZrL9T9+UywORbufTcTZxom8YqpLQt/FqNMUkOpkZrJVYSKD3A==}
@@ -8489,6 +8515,14 @@ snapshots:
     dependencies:
       '@x402/core': 2.24.0
       axios: 1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+
+  '@x402/concordium@2.24.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)':
+    dependencies:
+      '@concordium/web-sdk': 12.1.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
+      '@x402/core': 2.24.0
+    transitivePeerDependencies:
+      - '@protobuf-ts/runtime-rpc'
+      - cbor2
 
   '@x402/core@2.24.0':
     dependencies:

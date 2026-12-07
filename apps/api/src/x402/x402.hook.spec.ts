@@ -8,6 +8,7 @@ import { ValidateController } from '@/api/validate/validate.controller';
 import { ValidateService } from '@/api/validate/validate.service';
 import { HealthController } from '@/health/health.controller';
 import { AlgorandConfigService } from '@/config/algorand.config';
+import { ConcordiumConfigService } from '@/config/concordium.config';
 import { registerX402Hook } from './x402.hook';
 import { PROTECTED_ROUTES } from './x402.constants';
 import { X402Service } from './x402.service';
@@ -33,6 +34,7 @@ describe('x402 preHandler hook', () => {
     buildPaymentRequirements: jest.fn(),
     buildPaymentRequiredResponse: jest.fn(),
     buildPaymentRequiredHeader: jest.fn(),
+    selectRequirements: jest.fn(),
     verifyPayment: jest.fn(),
     settlePayment: jest.fn(),
   };
@@ -46,6 +48,7 @@ describe('x402 preHandler hook', () => {
           provide: AlgorandConfigService,
           useValue: { network: 'testnet', facilitatorUrl: 'http://test' },
         },
+        { provide: ConcordiumConfigService, useValue: {} },
       ],
     }).compile();
 
@@ -74,6 +77,9 @@ describe('x402 preHandler hook', () => {
       x402Version: 2,
     });
     x402Service.buildPaymentRequiredHeader.mockReturnValue('encoded');
+    x402Service.selectRequirements.mockImplementation(
+      (_tier, _header, algorand) => Promise.resolve(algorand),
+    );
     validateService.validateTarget.mockResolvedValue({});
     validateService.compare.mockResolvedValue({});
     validateService.getAnalysis.mockResolvedValue({ success: true });

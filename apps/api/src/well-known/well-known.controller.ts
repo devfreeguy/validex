@@ -17,6 +17,7 @@ import {
   TIER_SUMMARY,
 } from './well-known.constants';
 import { originOf } from './origin.util';
+import { usdAtomicToMicroCcd } from '@/x402/ccd-price.util';
 
 /**
  * The x402 Bazaar discovery crawler and several adjacent agent ecosystems
@@ -48,7 +49,8 @@ export class WellKnownController {
       x402Version: 2,
       name: SERVICE_NAME,
       description: SERVICE_DESCRIPTION,
-      resources: tiers.map((tier) => ({
+      resources: [
+        ...tiers.map((tier) => ({
         url: `${origin}/v1/validate/${tier}`,
         method: 'POST',
         description: TIER_DESCRIPTIONS[tier],
@@ -60,7 +62,27 @@ export class WellKnownController {
           tag: X402_CHALLENGE_TAG,
         },
       })),
+        ...this.concordiumResources(origin),
+      ],
     };
+  }
+
+  /** The Concordium testnet offers, listed after the Algorand ones. */
+  private concordiumResources(origin: string) {
+    if (!this.concordiumConfig.paymentsEnabled) return [];
+    return (Object.keys(TIER_PRICE_ATOMIC) as TierKey[]).map((tier) => ({
+      url: `${origin}/v1/validate/${tier}`,
+      method: 'POST',
+      description: TIER_SUMMARY[tier],
+      network: this.concordiumConfig.paymentNetwork,
+      asset: this.concordiumConfig.paymentAsset,
+      amount: usdAtomicToMicroCcd(
+        TIER_PRICE_ATOMIC[tier],
+        this.concordiumConfig.ccdPerUsd,
+      ),
+      payTo: this.concordiumConfig.payToAddress,
+      extra: { decimals: 6 },
+    }));
   }
 
   // A2A agent card - https://a2aproject.github.io/A2A/latest/specification/#55-agentcard
@@ -172,6 +194,17 @@ export class WellKnownController {
         network: 'algorand',
         asset: 'USDC',
       },
+      ...(this.concordiumConfig.paymentsEnabled
+        ? {
+            alternativePayments: [
+              {
+                protocol: 'x402',
+                network: this.concordiumConfig.paymentNetwork,
+                asset: this.concordiumConfig.paymentAsset,
+              },
+            ],
+          }
+        : {}),
       ...this.verifiedByConcordium(),
     };
   }

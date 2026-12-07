@@ -25,13 +25,51 @@ services:
       - '127.0.0.1:3008:3008'
     env_file:
       - .env
+    # Concordium payments. Public values only, so they live here.
+    environment:
+      CONCORDIUM_PAYMENTS_ENABLED: 'true'
+      CONCORDIUM_PAYTO_ADDRESS: ${CONCORDIUM_PAYTO_ADDRESS:-3cHh9kain97a1MHQE7PAbxy53okgi8aSsqubgWwNSTkACFYKL9}
+      CONCORDIUM_FACILITATOR_URL: http://validex-testnet-facilitator:3009
+      CONCORDIUM_CCD_PER_USD: '100'
     volumes:
       # The Concordium anchor account's key file: on the server only, mode 600,
       # read only here. CONCORDIUM_ANCHOR_KEY_PATH points at the right-hand path.
       - /opt/apps/validex-testnet/secrets/anchor.export:/run/secrets/anchor.export:ro
     networks:
       - alpha
+      - facilitator
+
+  # Signs as the sponsor and pays settlement fees. No published port, and not
+  # on the shared network: only the testnet API can reach it.
+  validex-testnet-facilitator:
+    image: ghcr.io/${IMAGE_OWNER:?set in image.env}/${REPO_NAME:?set in image.env}-facilitator:${IMAGE_TAG:?set in image.env}
+    container_name: validex-testnet-facilitator
+    restart: unless-stopped
+    # The deploy user, which owns the key file (mode 600).
+    user: '1002:1002'
+    cpus: 0.25
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PORT: '3009'
+      CONCORDIUM_GRPC_ENDPOINT: grpc.testnet.concordium.com:20000
+      CONCORDIUM_PAYTO_ADDRESS: ${CONCORDIUM_PAYTO_ADDRESS:-3cHh9kain97a1MHQE7PAbxy53okgi8aSsqubgWwNSTkACFYKL9}
+      CONCORDIUM_SPONSOR_KEY_PATH: /run/secrets/sponsor.export
+    volumes:
+      - /opt/apps/validex-testnet/secrets/sponsor.export:/run/secrets/sponsor.export:ro
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3009/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - facilitator
 
 networks:
   alpha:
     external: true
+  # Private to this compose project; it keeps outbound access to the node.
+  facilitator: {}

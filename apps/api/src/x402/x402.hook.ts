@@ -41,10 +41,20 @@ async function enforceX402Payment(
     return;
   }
 
-  const verifyResult = await x402Service.verifyPayment(
+  const selected = await x402Service.selectRequirements(
+    tier,
     paymentHeader,
     requirements,
   );
+  if (!selected) {
+    await reply
+      .code(402)
+      .header('Content-Type', 'application/json')
+      .send({ error: 'Payment does not match the requirements' });
+    return;
+  }
+
+  const verifyResult = await x402Service.verifyPayment(paymentHeader, selected);
   if (!verifyResult.valid) {
     await reply
       .code(402)
@@ -53,10 +63,7 @@ async function enforceX402Payment(
     return;
   }
 
-  const settleResult = await x402Service.settlePayment(
-    paymentHeader,
-    requirements,
-  );
+  const settleResult = await x402Service.settlePayment(paymentHeader, selected);
   if (!settleResult.success) {
     await reply
       .code(402)
