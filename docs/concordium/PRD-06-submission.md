@@ -37,6 +37,12 @@ Everything the hackathon submission requires, ready before 9 December 2026, 23:5
 - The demo video is uploaded and under 3 minutes.
 - The submission is made by 8 December.
 
+## Amendments (7 December 2026)
+
+1. **No public facilitator health link.** The facilitator is not reachable from the internet by design. The README links the API health check, which shows that CCD payments are on.
+2. **Repository link.** The submission points at the `staging` branch, because `main` is left unchanged.
+3. **Going live needs code, not only configuration.** Testnet is fixed in code on purpose, and `GO-LIVE.md` says so.
+
 ## Commit
 
 `docs(concordium): add submission evidence and go-live plan`

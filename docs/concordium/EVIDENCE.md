@@ -2,6 +2,31 @@
 
 Testnet only. Each entry says what was run and what it proves.
 
+## Start here
+
+| Link | What it proves |
+|---|---|
+| [Validex badge check](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9WqB42dAnexAd7SZxc?network=testnet) | Validex is an active agent with a valid badge |
+| [Validex registration](https://ccdexplorer.io/testnet/transaction/bff5193e13c974fe5d57f11bf1e2c7708260d31edccbc4d4606b859a12a4cf46) and [hash update](https://ccdexplorer.io/testnet/transaction/bdcc87a56b4d2aa286280488909f14237121c8aa2dbea248147dd395feb15e2d) | Validex registered itself and pinned its badged card |
+| [Founder registration](https://ccdexplorer.io/testnet/transaction/9090172cf5499c0931c9a85dd5c510a082b43e3805899f256213dee7a9e35f39) and [hash update](https://ccdexplorer.io/testnet/transaction/1c6e91f0cffb3254f4d760059f5a3d49acc0bdc84e3d24021cf61a513596ed44) | A founder registered through the page, signing in a browser wallet |
+| [Founder badge check](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9XWaPZZ8CXSiiufo8S?network=testnet) | That agent's badge is valid |
+| [CCD payment](https://ccdexplorer.io/testnet/transaction/b86bdb0afa98aab285e8ba2999a4908ddc78619aca2057ee21d996a10d9987a7) | An x402 payment in CCD with the fee paid by the sponsor |
+| [Report anchor](https://ccdexplorer.io/testnet/transaction/8d91d9dc868f687353e51503159187ad161e703122e2b5a9147ed4640bfea7c0) | The paid report's hash is on chain (shown as hex) |
+| [Algorand payment from the web app](https://lora.algokit.io/testnet/transaction/FPPJTR7TQLWU5DUHOKJCG5P4FALCLDZCZJJFQ3N3RF7O7QX4USCA) | The existing Algorand payment still works |
+
+## Final check
+
+Run on **7 December 2026** against the deployed testnet services.
+
+| Check | Result |
+|---|---|
+| Paid `full` call in CCD for the founder's domain | HTTP 201, report `val_c7bh4nzutsifkvlodtgi84eb`, `concordium_agent` 10. [payment](https://ccdexplorer.io/testnet/transaction/4721a949f2113f45f038e5b16590b1185cec4710aac0f3431dcb38af5aca1ae2), [anchor](https://ccdexplorer.io/testnet/transaction/924f443ca58f339097fb7d0a55c751587176dd59d34c774e2feb3701e59d4941), `/verify` matches |
+| Paid `trust` call for `stripe.com` | HTTP 201, score 100. [payment](https://ccdexplorer.io/testnet/transaction/7037871ca94f0930156cb7cba56a7415ff25ccc7051d76718c669d734c3a6064), [anchor](https://ccdexplorer.io/testnet/transaction/25cb9abfaeee493ca2a9fb658b9853c384cbbced363e8036b5ce2acbd3d67ccb) |
+| Replay, wrong amount, wrong payTo | all refused with 402, balances unchanged |
+| Both badges | `badge_valid: true`, no issues, card matches |
+| Paywall with an encoded path or a query string | 402 |
+| Links and transactions in this file | each page answered 200, and each transaction was read back from its chain. Pages were not all opened in a browser |
+
 ## PRD-02: Concordium trust check
 
 Run on **30 November 2026**: the API built from `feat/concordium`, running locally on **Algorand testnet** (`/v1/health` reported `testnet`), paid through the GoPlausible facilitator with the local test wallet. Each call was `POST /v1/validate/trust` with `"refresh": true`.
