@@ -8,6 +8,8 @@ export interface RetryOptions {
   attempts?: number;
   baseDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
+  /** For a transaction just sent, which a lagging node may not know yet. */
+  retryNotFound?: boolean;
 }
 
 const wait = (ms: number) =>
@@ -19,10 +21,10 @@ export function isNotFound(error: unknown): boolean {
     code?: unknown;
     message?: unknown;
   };
-  return code === "NOT_FOUND" || /not.?found/i.test(String(message ?? ""));
+  return code === 'NOT_FOUND' || /not.?found/i.test(String(message ?? ''));
 }
 
-/** For read calls only. NOT_FOUND is an answer, so it is not retried. */
+/** For read calls only. NOT_FOUND is normally an answer, so it is not retried. */
 export async function withRetry<T>(
   read: () => Promise<T>,
   options: RetryOptions = {},
@@ -32,20 +34,22 @@ export async function withRetry<T>(
     try {
       return await read();
     } catch (error) {
-      if (attempt >= attempts || isNotFound(error)) throw error;
+      const answered = !options.retryNotFound && isNotFound(error);
+      if (attempt >= attempts || answered) throw error;
       await sleep(baseDelayMs * 2 ** (attempt - 1));
     }
   }
 }
 
 /**
- * Sends a transaction whose hash is already known. A hash the node has already
- * seen is a replay and is refused. If the send fails, the transaction may still
+ * Sends a transaction once and returns the hash the node gave it. `expected` is
+ * the locally computed hash: one the node has already seen is a replay and is
+ * refused. If the send fails, the transaction may still
  * have landed, so the node is asked about it; it is never sent a second time.
  */
 export async function sendOnce(
-  hash: string,
-  send: () => Promise<unknown>,
+  expected: string,
+  send: () => Promise<string>,
   lookUp: () => Promise<unknown>,
   options: RetryOptions = {},
 ): Promise<string> {
@@ -60,12 +64,12 @@ export async function sendOnce(
   };
 
   if (await isKnown()) {
-    throw new Error("transaction_already_submitted");
+    throw new Error('transaction_already_submitted');
   }
   try {
-    await send();
+    return await send();
   } catch (error) {
     if (!(await isKnown().catch(() => false))) throw error;
+    return expected;
   }
-  return hash;
 }
