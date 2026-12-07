@@ -1,14 +1,14 @@
 name: Deploy Testnet
 
 # Concordium testnet deployment (testnet.validex.space). Triggered only by
-# pushes to feat/concordium (and by hand). Separate from deploy.yml: its own
+# pushes to staging (and by hand). Separate from deploy.yml: its own
 # images (validex-testnet-api / validex-testnet-migrator, tags testnet-<sha>),
 # app directory, container, database and Redis prefix, so production is never
 # built, pulled, migrated or restarted from here.
 
 on:
   push:
-    branches: [feat/concordium]
+    branches: [staging]
   workflow_dispatch: {}
 
 concurrency:

@@ -1,6 +1,6 @@
 # Validex testnet deployment
 
-`testnet.validex.space` runs the `feat/concordium` branch on Algorand testnet
+`testnet.validex.space` runs the `staging` branch on Algorand testnet
 and Concordium testnet, beside production on the same VM. Nothing here is
 shared with production except the Postgres and Redis containers and the
 `alpha` network.
@@ -13,7 +13,7 @@ shared with production except the Postgres and Redis containers and the
 | Database | `validex_db` / `validex_user` | `validex_testnet_db` / `validex_testnet_user` |
 | Redis prefix | `validex:` | `validex-testnet` |
 | Systemd | `validex.service` | `validex-testnet.service` |
-| Workflow | `deploy.yml` (push to `main`) | `deploy-testnet.yml` (push to `feat/concordium`) |
+| Workflow | `deploy.yml` (push to `main`) | `deploy-testnet.yml` (push to `staging`) |
 
 ## Server setup (once)
 
@@ -25,7 +25,7 @@ shared with production except the Postgres and Redis containers and the
    `deploy` the folder owner, writes the Redis password into `.env`, installs
    and enables `validex-testnet.service`, and adds the Caddy block for
    `testnet.validex.space` (validated before reload, restored on failure).
-3. Push to `feat/concordium`. `deploy.sh` pulls both images, runs the
+3. Push to `staging`. `deploy.sh` pulls both images, runs the
    migrations, recreates the container and records `image.env` only after the
    health check reports `"network":"testnet"`.
 

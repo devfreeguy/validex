@@ -80,4 +80,4 @@ else
   fi
 fi
 
-echo "==> Done. Next: push feat/concordium to run the testnet deploy."
+echo "==> Done. Next: push staging to run the testnet deploy."
